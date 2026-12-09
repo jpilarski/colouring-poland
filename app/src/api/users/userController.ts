@@ -8,6 +8,7 @@ import {
     SESSION_COOKIE_NAME
 } from '../common/sessionConfig';
 import { normalizeEmail } from '../common/validation';
+import { getWebAppOrigin } from '../config/runtimeConfig';
 import { TokenVerificationError, ValidationError } from '../errors';
 import * as passwordResetService from './services/passwordResetService';
 import * as userService from './services/userService';
@@ -201,14 +202,6 @@ const resetPassword = asyncController(async function (req: express.Request, res:
         return res.status(200).send({ success: true });
     }
 });
-
-function getWebAppOrigin(): string {
-    const origin = process.env.WEBAPP_ORIGIN;
-    if (origin == undefined) {
-        throw new Error('WEBAPP_ORIGIN not defined');
-    }
-    return origin;
-}
 
 export default {
     createUser,

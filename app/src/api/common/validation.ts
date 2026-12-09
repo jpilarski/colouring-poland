@@ -6,6 +6,7 @@
  * - email normalization, format, length, and allowed domain whitelist from ALLOWED_EMAIL_DOMAINS
  * - password complexity (min. 10 chars, upper/lower case, digit, special char)
  */
+import { getPasswordPolicy } from '../config/runtimeConfig';
 import { ValidationError } from '../errors';
 
 const EMAIL_FORMAT_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -75,25 +76,32 @@ function validateUsername(username: string): void {
 }
 
 function validatePassword(password: string): void {
+    const policy = getPasswordPolicy();
     if (!password || password.length === 0) {
         throw new ValidationError('Hasło jest wymagane.');
     }
-    if (password.length < 10) {
-        throw new ValidationError('Hasło musi mieć co najmniej 10 znaków.');
+    if (password.length < policy.minLength) {
+        throw new ValidationError(`Hasło musi mieć co najmniej ${policy.minLength} znaków.`);
     }
-    if (password.length > 128) {
-        throw new ValidationError('Hasło nie może mieć więcej niż 128 znaków.');
+    if (password.length > policy.maxLength) {
+        throw new ValidationError(`Hasło nie może mieć więcej niż ${policy.maxLength} znaków.`);
     }
-    if (!/[A-Z]/.test(password)) {
+    if (policy.requireUppercase && !/[A-Z]/.test(password)) {
         throw new ValidationError('Hasło musi zawierać co najmniej jedną wielką literę.');
     }
-    if (!/[a-z]/.test(password)) {
+    if (policy.requireLowercase && !/[a-z]/.test(password)) {
         throw new ValidationError('Hasło musi zawierać co najmniej jedną małą literę.');
     }
-    if (!/[0-9]/.test(password)) {
-        throw new ValidationError('Hasło musi zawierać co najmniej jedną cyfrę.');
+    if (policy.minDigits > 0) {
+        const digitCount = (password.match(/[0-9]/g) || []).length;
+        if (digitCount < policy.minDigits) {
+            if (policy.minDigits === 1) {
+                throw new ValidationError('Hasło musi zawierać co najmniej jedną cyfrę.');
+            }
+            throw new ValidationError(`Hasło musi zawierać co najmniej ${policy.minDigits} cyfry.`);
+        }
     }
-    if (!/[^A-Za-z0-9\s]/.test(password)) {
+    if (policy.requireSpecial && !/[^A-Za-z0-9\s]/.test(password)) {
         throw new ValidationError('Hasło musi zawierać co najmniej jeden znak specjalny.');
     }
 }

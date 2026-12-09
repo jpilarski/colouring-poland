@@ -5,13 +5,16 @@
 import http from 'http';
 
 import app from './server';
+import { getServerHost, getServerPort } from './api/config/runtimeConfig';
 
 const server = http.createServer(app);
 
 let currentApp = app;
+const port = getServerPort();
+const host = getServerHost();
 
-server.listen(process.env.PORT || 3000, () => {
-    console.log('🚀  started');
+server.listen(port, host, () => {
+    console.log(`🚀  started on ${host}:${port}`);
 }).on('error', error => {
     console.log(error);
 });

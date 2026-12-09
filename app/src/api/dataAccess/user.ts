@@ -407,7 +407,7 @@ export async function invalidateUserPasswordResetTokens(userId: string): Promise
 export async function insertPasswordResetToken(
     userId: string,
     tokenHash: string,
-    expiresInHours: number = 24
+    expiresInHours: number = 1
 ): Promise<void> {
     await db.none(
         `INSERT INTO user_password_reset_tokens (token, user_id, expires_on)
@@ -434,11 +434,11 @@ export async function consumePasswordResetToken(tokenHash: string): Promise<stri
     }
 }
 
-export async function purgeExpiredPasswordResetTokens(retentionDays: number = 7): Promise<number> {
+export async function purgeExpiredPasswordResetTokens(retentionHours: number = 24): Promise<number> {
     const result = await db.result(
         `DELETE FROM user_password_reset_tokens
-        WHERE used = true OR expires_on < now() - make_interval(days => $1)`,
-        [retentionDays]
+        WHERE used = true OR expires_on < now() - make_interval(hours => $1)`,
+        [retentionHours]
     );
     return result.rowCount;
 }

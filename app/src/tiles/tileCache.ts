@@ -15,6 +15,7 @@
 
 import { promises as fs } from 'fs';
 
+import { getTileCacheUnlinkBatchSize } from '../api/config/runtimeConfig';
 import { BoundingBox, Tile, TileParams } from './types';
 import { formatParams, getXYZ } from './util';
 
@@ -110,7 +111,7 @@ class TileCache {
         } catch (err) { }
     }
 
-    async removeAllAtBbox(bbox: BoundingBox, batchSize: number = 50): Promise<void> {
+    async removeAllAtBbox(bbox: BoundingBox, batchSize: number = getTileCacheUnlinkBatchSize()): Promise<void> {
         const tilesToRemove: TileParams[] = [];
         const maxCacheZoom = Math.min(this.cacheDomain.maxZoom, 18);
         for (const tileset of this.cacheDomain.tilesets) {

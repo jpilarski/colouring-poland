@@ -25,6 +25,8 @@ import {
     ForgottenPassword,
     Login,
     MyAccountPage,
+    PasswordPolicyProvider,
+    PublicPasswordPolicy,
     PasswordReset,
     SignUp
 } from './features/auth';
@@ -36,6 +38,7 @@ interface AppProps {
     building?: Building;
     user_verified?: UserVerified;
     revisionId: string;
+    passwordPolicy?: PublicPasswordPolicy;
 }
 
 /**
@@ -55,6 +58,7 @@ export const App: React.FC<AppProps> = props => {
     const mapAppPaths = ['/', '/:mode(view|edit|multi-edit)/:category/:building(\\d+)?/(history)?'];
 
     return (
+        <PasswordPolicyProvider policy={props.passwordPolicy}>
         <DisplayPreferencesProvider>
             <AuthProvider preloadedUser={props.user} authPreloaded={props.authPreloaded}>
                 <Header animateLogo={false} />
@@ -83,5 +87,6 @@ export const App: React.FC<AppProps> = props => {
                 <CookieNotice />
             </AuthProvider>
         </DisplayPreferencesProvider>
+        </PasswordPolicyProvider>
     );
 };

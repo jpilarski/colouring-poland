@@ -16,6 +16,7 @@ import { App } from './frontend/app';
 import { parseBuildingURL } from './parse';
 import asyncController from './api/common/asyncController';
 import { ccConfig as config } from './config';
+import { getOptionalWebAppOrigin, getPublicPasswordPolicy } from './api/config/runtimeConfig';
 
 // reference packed assets
 const assets = require(process.env.RAZZLE_ASSETS_MANIFEST);
@@ -59,6 +60,7 @@ const frontendRoute = asyncController(async (req: express.Request, res: express.
         data.building = building;
         data.user_verified = userVerified;
         data.latestRevisionId = latestRevisionId;
+        data.passwordPolicy = getPublicPasswordPolicy();
         renderHTML(context, data, req, res);
     } catch (error: any) {
         console.error(
@@ -71,6 +73,7 @@ const frontendRoute = asyncController(async (req: express.Request, res: express.
         data.building = undefined;
         data.user_verified = {};
         data.latestRevisionId = 0;
+        data.passwordPolicy = getPublicPasswordPolicy();
         context.status = 500;
         renderHTML(context, data, req, res);
     }
@@ -85,6 +88,7 @@ function renderHTML(context, data, req, res) {
                 building={data.building}
                 revisionId={data.latestRevisionId}
                 user_verified={data.user_verified}
+                passwordPolicy={data.passwordPolicy}
             />
         </StaticRouter>
     );
@@ -92,8 +96,7 @@ function renderHTML(context, data, req, res) {
     if (context.url) {
         res.redirect(context.url);
     } else {
-        const rawOrigin = process.env.WEBAPP_ORIGIN?.trim();
-        const siteOrigin = rawOrigin && rawOrigin !== 'tbd' ? rawOrigin.replace(/\/+$/, '') : undefined;
+        const siteOrigin = getOptionalWebAppOrigin();
         const ogUrlTag = siteOrigin
             ? `<meta property="og:url"                content="${siteOrigin}" />`
             : '';

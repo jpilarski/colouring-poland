@@ -15,9 +15,13 @@ import {
     updateUserPassword
 } from '../../dataAccess/user';
 import { ccConfig as config } from '../../../config';
+import {
+    getPasswordResetTokenRetentionHours,
+    getPasswordResetTokenTtlHours
+} from '../../config/runtimeConfig';
 
 async function sendPasswordResetToken(email: string, siteOrigin: string): Promise<void> {
-    await purgeExpiredPasswordResetTokens().catch(err => {
+    await purgeExpiredPasswordResetTokens(getPasswordResetTokenRetentionHours()).catch(err => {
         console.error('Error purging expired reset tokens:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
     });
 
@@ -27,8 +31,9 @@ async function sendPasswordResetToken(email: string, siteOrigin: string): Promis
     await invalidateUserPasswordResetTokens(user.user_id);
 
     const rawToken = generatePasswordResetToken();
-    await insertPasswordResetToken(user.user_id, hashTokenSha256(rawToken));
-    await transporter.sendMail(getPasswordResetEmail(email, rawToken, siteOrigin));
+    const ttlHours = getPasswordResetTokenTtlHours();
+    await insertPasswordResetToken(user.user_id, hashTokenSha256(rawToken), ttlHours);
+    await transporter.sendMail(getPasswordResetEmail(email, rawToken, siteOrigin, ttlHours));
 }
 
 async function resetPassword(passwordResetToken: string, newPassword: string): Promise<string> {
@@ -41,7 +46,7 @@ async function resetPassword(passwordResetToken: string, newPassword: string): P
     if (userId != undefined) {
         await updateUserPassword(userId, newPassword);
         await revokeAllUserSessions(userId);
-        await purgeExpiredPasswordResetTokens().catch(err => {
+        await purgeExpiredPasswordResetTokens(getPasswordResetTokenRetentionHours()).catch(err => {
             console.error('Error purging expired reset tokens:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
         });
         return userId;
@@ -50,11 +55,11 @@ async function resetPassword(passwordResetToken: string, newPassword: string): P
     }
 }
 
-async function cleanupExpiredPasswordResetTokens(retentionDays: number = 7): Promise<number> {
-    return purgeExpiredPasswordResetTokens(retentionDays);
+async function cleanupExpiredPasswordResetTokens(retentionHours: number = getPasswordResetTokenRetentionHours()): Promise<number> {
+    return purgeExpiredPasswordResetTokens(retentionHours);
 }
 
-function getPasswordResetEmail(email: string, token: string, siteOrigin: string): nodemailer.SendMailOptions {
+function getPasswordResetEmail(email: string, token: string, siteOrigin: string, ttlHours: number = getPasswordResetTokenTtlHours()): nodemailer.SendMailOptions {
     const linkUrl = new URL(siteOrigin);
     linkUrl.pathname = '/password-reset.html';
     linkUrl.search = `?token=${encodeURIComponent(token)}`;
@@ -68,7 +73,7 @@ function getPasswordResetEmail(email: string, token: string, siteOrigin: string)
     const messageBody = `Witaj,
 
 Otrzymaliśmy prośbę o zresetowanie hasła do konta Colouring ${config.cityName} powiązanego z tym adresem e-mail.
-Aby ustawić nowe hasło, kliknij poniższy link w ciągu 24 godzin:
+Aby ustawić nowe hasło, kliknij poniższy link w ciągu ${ttlHours} godz.:
 
 ${linkString}
 

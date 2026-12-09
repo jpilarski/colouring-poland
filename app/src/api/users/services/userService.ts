@@ -24,6 +24,11 @@ import {
 import { generateActivationToken, generateApiKey, hashTokenSha256 } from '../../common/tokens';
 import { validateEmail, validatePassword, validateUsername, ValidationError } from '../../common/validation';
 import { ccConfig as config } from '../../../config';
+import {
+    getActivationTokenTtlHours,
+    getAuthLockoutMinutes,
+    getAuthMaxFailedAttempts
+} from '../../config/runtimeConfig';
 import { transporter } from './emailService';
 
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
@@ -108,7 +113,7 @@ async function createUser(user: any, siteOrigin: string): Promise<CreateUserResu
     }
 
     try {
-        await insertRegistrationToken(normalizedEmail, activationTokenHash, ACTIVATION_TOKEN_EXPIRY_HOURS);
+        await insertRegistrationToken(normalizedEmail, activationTokenHash, getActivationTokenTtlHours());
         await transporter.sendMail(getActivationEmail(normalizedEmail, rawActivationToken, siteOrigin));
     } catch (err: any) {
         console.error('Error sending activation email:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
@@ -171,13 +176,15 @@ async function authUser(username: string, password: string): Promise<AuthUserRes
     }
     if (!user.auth_ok) {
         console.error(`Authentication failed for user ${username}`);
-        const attemptState = await recordFailedLoginAttempt(user.user_id, MAX_FAILED_LOGIN_ATTEMPTS, ACCOUNT_LOCKOUT_MINUTES);
+        const maxAttempts = getAuthMaxFailedAttempts();
+        const lockoutMinutes = getAuthLockoutMinutes();
+        const attemptState = await recordFailedLoginAttempt(user.user_id, maxAttempts, lockoutMinutes);
         if (attemptState.lockout_until != null && new Date(attemptState.lockout_until).getTime() > Date.now()) {
             await revokeAllUserSessions(user.user_id);
             return {
-                error: `Przekroczono limit ${MAX_FAILED_LOGIN_ATTEMPTS} nieudanych prób logowania. Konto zostało zablokowane na ${ACCOUNT_LOCKOUT_MINUTES} minut.`,
+                error: `Przekroczono limit ${maxAttempts} nieudanych prób logowania. Konto zostało zablokowane na ${lockoutMinutes} minut.`,
                 statusCode: 429,
-                retryAfterSeconds: ACCOUNT_LOCKOUT_MINUTES * 60
+                retryAfterSeconds: lockoutMinutes * 60
             };
         }
         return { error: INVALID_CREDENTIALS_ERROR, statusCode: 401 };

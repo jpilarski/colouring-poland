@@ -8,3 +8,6 @@ export { default as ForgottenPassword } from './pages/forgotten-password';
 export { default as PasswordReset } from './pages/password-reset';
 export { PasswordChecklist, getPasswordRules, isPasswordValid } from './components/password-checklist';
 export type { PasswordRule } from './components/password-checklist';
+
+export { PasswordPolicyProvider } from './components/password-checklist';
+export type { PublicPasswordPolicy } from './components/password-checklist';

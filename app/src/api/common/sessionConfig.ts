@@ -1,9 +1,10 @@
 import { CookieOptions } from 'express';
 import session from 'express-session';
+import { getSessionMaxAgeMs, getSessionPruneIntervalSeconds } from '../config/runtimeConfig';
 
 export const SESSION_COOKIE_NAME = 'cp.session';
-export const SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000; // 12 hours
-export const SESSION_PRUNE_INTERVAL_SECONDS = 60 * 15; // 15 minutes
+export const SESSION_MAX_AGE_MS = getSessionMaxAgeMs();
+export const SESSION_PRUNE_INTERVAL_SECONDS = getSessionPruneIntervalSeconds();
 
 export function isProductionEnvironment(env: string | undefined = process.env.NODE_ENV): boolean {
     return env === 'production';
@@ -32,7 +33,7 @@ export function createSessionOptions(
             httpOnly: true,
             secure: isProduction,
             sameSite: 'lax',
-            maxAge: SESSION_MAX_AGE_MS
+            maxAge: getSessionMaxAgeMs()
         }
     };
 }

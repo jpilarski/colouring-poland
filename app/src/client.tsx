@@ -14,6 +14,7 @@ hydrate(
             building={data.building}
             user_verified={data.user_verified}
             revisionId={data.latestRevisionId}
+            passwordPolicy={data.passwordPolicy}
         />
     </BrowserRouter>,
     document.getElementById('root')

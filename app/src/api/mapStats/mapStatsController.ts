@@ -1,5 +1,6 @@
 import express from 'express';
 import asyncController from '../common/asyncController';
+import { getMapStatsCacheTtlSec } from '../config/runtimeConfig';
 import { selectBuildingMapStats } from '../dataAccess/mapStats';
 
 export interface MapStatsResponse {
@@ -8,22 +9,12 @@ export interface MapStatsResponse {
     kdf_nachylenie_dachu: { min: number | null; max: number | null };
 }
 
-const DEFAULT_MAP_STATS_CACHE_TTL_SEC = 60;
-
 let cachedMapStats: MapStatsResponse | null = null;
 let cacheExpiresAtMs = 0;
 let inFlightMapStats: Promise<MapStatsResponse> | null = null;
 
 function getCacheTtlMs(): number {
-    const raw = process.env.MAP_STATS_CACHE_TTL_SEC;
-    if (raw == null || raw.trim() === '') {
-        return DEFAULT_MAP_STATS_CACHE_TTL_SEC * 1000;
-    }
-    const parsed = Number.parseInt(raw.trim(), 10);
-    if (!Number.isFinite(parsed) || parsed < 0) {
-        return DEFAULT_MAP_STATS_CACHE_TTL_SEC * 1000;
-    }
-    return parsed * 1000;
+    return getMapStatsCacheTtlSec() * 1000;
 }
 
 export function invalidateMapStatsCache(): void {

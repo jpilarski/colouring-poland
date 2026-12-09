@@ -1,4 +1,5 @@
 import path from 'path';
+import { getDataExtractsUrlPrefix } from '../config/runtimeConfig';
 
 import {
     DataExtractRow,
@@ -38,7 +39,7 @@ function getDataExtractFromRow(er: DataExtractRow): DataExtract {
 
 function getDownloadLinkForExtract(extract: DataExtractRow): string {
     const fileName = path.basename(extract.extract_path);
-    return `/downloads/${fileName}`; // TODO: potentially move base path to env var
+    return `${getDataExtractsUrlPrefix()}${fileName}`;
 }
 
 export {
