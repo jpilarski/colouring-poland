@@ -8,9 +8,10 @@ import { SpinnerIcon } from '../../../components/icons';
 import { ccConfig as config } from '../../../config/ccConfig';
 
 export const MyAccountPage: React.FC = () => {
-    const { isLoading, user, userError, logout, generateApiKey, deleteAccount } = useAuth();
+    const { isLoading, user, userError, logout, logoutAll, generateApiKey, revokeApiKey, deleteAccount } = useAuth();
 
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [deletePassword, setDeletePassword] = useState('');
     const [generatedApiKey, setGeneratedApiKey] = useState<string | undefined>(undefined);
     const [copiedApiKey, setCopiedApiKey] = useState(false);
     const [error, setError] = useState(undefined);
@@ -28,6 +29,21 @@ export const MyAccountPage: React.FC = () => {
         e.preventDefault();
         logout(setError);
     }, [logout]);
+
+    const handleLogoutAll = useCallback((e) => {
+        e.preventDefault();
+        setError(undefined);
+        logoutAll(setError);
+    }, [logoutAll]);
+
+    const handleRevokeKey = useCallback(async () => {
+        setError(undefined);
+        const ok = await revokeApiKey(setError);
+        if (ok) {
+            setGeneratedApiKey(undefined);
+            setCopiedApiKey(false);
+        }
+    }, [revokeApiKey]);
 
     const handleGenerateKey = useCallback(async (e) => {
         e.preventDefault();
@@ -78,10 +94,13 @@ export const MyAccountPage: React.FC = () => {
 
     const handleDeleteAccount = useCallback(() => {
         setError(undefined);
-        deleteAccount(setError, () => {
+        setShowDeleteConfirm(false);
+        const pwd = deletePassword;
+        setDeletePassword('');
+        deleteAccount(pwd, setError, () => {
             window.location.replace('/login.html?account_deleted=1');
         });
-    }, [deleteAccount]);
+    }, [deleteAccount, deletePassword]);
 
     if (!user && isLoading) {
         return (
@@ -117,6 +136,9 @@ export const MyAccountPage: React.FC = () => {
                         <div className="buttons-container">
                             <Link to="/edit/age-history" className="btn btn-warning"><h1>Start colouring</h1></Link>
                             <input className="btn btn-secondary" type="submit" value="Log out" />
+                            <button type="button" className="btn btn-outline-secondary" onClick={handleLogoutAll}>
+                                Wyloguj ze wszystkich urządzeń
+                            </button>
                         </div>
                     </form>
 
@@ -158,12 +180,17 @@ export const MyAccountPage: React.FC = () => {
                                 : '-'}
                         </p>
                     )}
-                    <form onSubmit={handleGenerateKey} className="form-group mb-3">
+                    <form onSubmit={handleGenerateKey} className="form-group mb-3 d-flex flex-wrap gap-2">
                         <input
                             className="btn btn-secondary"
                             type="submit"
                             value={user.has_api_key || generatedApiKey ? 'Regenerate API key' : 'Generate API key'}
                         />
+                        {(user.has_api_key || generatedApiKey) && (
+                            <button type="button" className="btn btn-outline-danger" onClick={handleRevokeKey}>
+                                Usuń klucz API
+                            </button>
+                        )}
                     </form>
 
                     <h3 className="h3">Open Source Code</h3>
@@ -185,12 +212,26 @@ export const MyAccountPage: React.FC = () => {
                     <ConfirmationModal
                         show={showDeleteConfirm}
                         title="Confirm account deletion"
-                        description="Are you sure you want to delete your account? This cannot be undone."
+                        description="Are you sure you want to delete your account? This cannot be undone. Enter your current password to confirm."
                         confirmButtonText="Delete account"
                         confirmButtonClass="btn-danger"
+                        confirmDisabled={deletePassword.length === 0}
                         onConfirm={() => handleDeleteAccount()}
-                        onCancel={() => setShowDeleteConfirm(false)}
-                    />
+                        onCancel={() => {
+                            setShowDeleteConfirm(false);
+                            setDeletePassword('');
+                        }}
+                    >
+                        <label htmlFor="delete-account-password" className="form-label">Current password / Bieżące hasło</label>
+                        <input
+                            id="delete-account-password"
+                            type="password"
+                            className="form-control"
+                            autoComplete="current-password"
+                            value={deletePassword}
+                            onChange={e => setDeletePassword(e.target.value)}
+                        />
+                    </ConfirmationModal>
                 </>)}
             </section>
         </article>

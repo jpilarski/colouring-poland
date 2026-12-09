@@ -60,8 +60,8 @@ function validateEmail(email: unknown): string {
     return normalized;
 }
 
-function validateUsername(username: string): void {
-    if (username == undefined) {
+function validateUsername(username: unknown): void {
+    if (typeof username !== 'string' || username.length === 0) {
         throw new ValidationError('Username is required');
     }
     if (!username.match(/^\w+$/)) {
@@ -75,9 +75,9 @@ function validateUsername(username: string): void {
     }
 }
 
-function validatePassword(password: string): void {
+function validatePassword(password: unknown): void {
     const policy = getPasswordPolicy();
-    if (!password || password.length === 0) {
+    if (typeof password !== 'string' || password.length === 0) {
         throw new ValidationError('Hasło jest wymagane.');
     }
     if (password.length < policy.minLength) {

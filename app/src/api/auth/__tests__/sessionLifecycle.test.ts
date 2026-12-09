@@ -9,6 +9,9 @@ jest.mock('../../users/services/userService', () => ({
     getNewUserAPIKey: jest.fn(),
     logout: jest.fn(),
     deleteUser: jest.fn(),
+    verifyUserPassword: jest.fn(),
+    clearUserAPIKey: jest.fn(),
+    logoutAllSessions: jest.fn(),
     createUser: jest.fn(),
     activateUser: jest.fn(),
     getUserById: jest.fn()
@@ -119,9 +122,11 @@ describe('Session Lifecycle & Cookie Clearing Controllers', () => {
     });
 
     it('clears cp.session cookie after deleting current user account', async () => {
+        mockedUserService.verifyUserPassword.mockResolvedValue(true);
         mockedUserService.deleteUser.mockResolvedValue({ success: true });
         mockedUserService.logout.mockResolvedValue(undefined);
         const req: any = {
+            body: { password: 'ExamplePass2026!' },
             session: { user_id: '00000000-0000-4000-8000-000000000001' },
             app: { get: jest.fn().mockReturnValue('production') }
         };
@@ -130,6 +135,7 @@ describe('Session Lifecycle & Cookie Clearing Controllers', () => {
         userController.deleteCurrentUser(req, res, jest.fn());
         await flushAsync();
 
+        expect(mockedUserService.verifyUserPassword).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001', 'ExamplePass2026!');
         expect(mockedUserService.deleteUser).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001');
         expect(mockedUserService.logout).toHaveBeenCalledWith(req.session);
         expect(res.clearCookie).toHaveBeenCalledWith(SESSION_COOKIE_NAME, {

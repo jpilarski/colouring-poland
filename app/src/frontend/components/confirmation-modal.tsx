@@ -9,6 +9,8 @@ interface ConfirmationModalProps {
     confirmButtonText?: string;
     confirmButtonClass?: string;
     cancelButtonClass?: string;
+    confirmDisabled?: boolean;
+    children?: React.ReactNode;
     onConfirm: () => void;
     onCancel: () => void;
 }
@@ -57,7 +59,8 @@ const ConfirmationModal: React.FunctionComponent<ConfirmationModalProps> = ({
                         />
                     </div>
                     <div className="modal-body">
-                        <p className="mb-0">{props.description}</p>
+                        <p className={props.children ? 'mb-3' : 'mb-0'}>{props.description}</p>
+                        {props.children}
                     </div>
                     <div className="modal-footer">
                         <button
@@ -68,6 +71,7 @@ const ConfirmationModal: React.FunctionComponent<ConfirmationModalProps> = ({
                         <button
                             type="button"
                             className={`btn ${confirmButtonClass}`}
+                            disabled={Boolean(props.confirmDisabled)}
                             onClick={() => props.onConfirm()}
                         >{confirmButtonText}</button>
                     </div>

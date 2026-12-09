@@ -338,6 +338,37 @@ export async function updateUserAPIKey(id: string, apiKeyHash: string): Promise<
     }
 }
 
+export async function verifyUserPasswordById(userId: string, password: string): Promise<boolean> {
+    try {
+        const row = await db.oneOrNone<{ ok: boolean }>(
+            `SELECT COALESCE(pass = crypt($2, pass), false) AS ok
+            FROM users
+            WHERE user_id = $1::uuid AND NOT is_deleted`,
+            [userId, password]
+        );
+        return Boolean(row?.ok);
+    } catch (error: any) {
+        console.error('Error in verifyUserPasswordById:', error?.code || 'UNKNOWN', error?.message || 'Unexpected error');
+        return false;
+    }
+}
+
+export async function clearUserAPIKey(id: string): Promise<{ success?: boolean; error?: string }> {
+    try {
+        const updated = await db.oneOrNone<{ user_id: string }>(
+            `UPDATE users
+            SET api_key = NULL
+            WHERE user_id = $1::uuid AND NOT is_deleted
+            RETURNING user_id`,
+            [id]
+        );
+        return updated == null ? { error: 'Failed to revoke API key.' } : { success: true };
+    } catch (error: any) {
+        console.error('Error in clearUserAPIKey:', error?.code || 'UNKNOWN', error?.message || 'Unexpected error');
+        return { error: 'Failed to revoke API key.' };
+    }
+}
+
 export async function selectUserIdByAPIKey(apiKeyHash: string): Promise<string | undefined> {
     try {
         const row = await db.oneOrNone<{ user_id: string }>(

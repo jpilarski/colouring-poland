@@ -114,7 +114,15 @@ const deleteCurrentUser = asyncController(async (req: express.Request, res: expr
     if (!req.session.user_id) {
         return res.status(401).send({ error: 'Must be logged in' });
     }
+    const password = req.body?.password;
+    if (typeof password !== 'string' || password.length === 0) {
+        return res.status(400).send({ error: 'Aby usunąć konto, podaj bieżące hasło.' });
+    }
     const userId = req.session.user_id;
+    const passwordValid = await userService.verifyUserPassword(userId, password);
+    if (!passwordValid) {
+        return res.status(401).send({ error: 'Niepoprawne hasło.' });
+    }
     console.log(`Deleting user ${userId}`);
 
     try {
@@ -203,10 +211,49 @@ const resetPassword = asyncController(async function (req: express.Request, res:
     }
 });
 
+const logoutAllDevices = asyncController(async (req: express.Request, res: express.Response) => {
+    setNoStoreHeaders(res);
+    if (!req.session.user_id) {
+        return res.status(401).send({ error: 'Must be logged in' });
+    }
+    try {
+        const userId = req.session.user_id;
+        await userService.revokeUserSessions(userId);
+        await userService.logout(req.session);
+        res.clearCookie(
+            SESSION_COOKIE_NAME,
+            createSessionCookieClearOptions(isProductionEnvironment(req.app?.get('env')))
+        );
+        return res.status(200).send({ success: true });
+    } catch (err: any) {
+        console.error('Error in logoutAllDevices:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
+        return res.status(500).send({ error: 'Failed to revoke sessions.' });
+    }
+});
+
+const revokeApiKey = asyncController(async (req: express.Request, res: express.Response) => {
+    setNoStoreHeaders(res);
+    if (!req.session.user_id) {
+        return res.status(401).send({ error: 'Must be logged in' });
+    }
+    try {
+        const result = await userService.revokeUserAPIKey(req.session.user_id);
+        if (result.error) {
+            return res.status(500).send({ error: result.error });
+        }
+        return res.status(200).send({ success: true });
+    } catch (err: any) {
+        console.error('Error in revokeApiKey:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
+        return res.status(500).send({ error: 'Failed to revoke API key.' });
+    }
+});
+
 export default {
     createUser,
     activateUser,
     getCurrentUser,
     deleteCurrentUser,
+    logoutAllDevices,
+    revokeApiKey,
     resetPassword
 };

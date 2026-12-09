@@ -20,7 +20,8 @@ import {
     getPasswordResetTokenTtlHours
 } from '../../config/runtimeConfig';
 
-async function sendPasswordResetToken(email: string, siteOrigin: string): Promise<void> {
+async function sendPasswordResetToken(email: unknown, siteOrigin: string): Promise<void> {
+    if (typeof email !== 'string' || email.trim().length === 0) return;
     await purgeExpiredPasswordResetTokens(getPasswordResetTokenRetentionHours()).catch(err => {
         console.error('Error purging expired reset tokens:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
     });

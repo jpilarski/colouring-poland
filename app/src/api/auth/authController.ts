@@ -8,17 +8,32 @@ import {
 } from '../common/sessionConfig';
 import { authUser, getNewUserAPIKey, logout } from '../users/services/userService';
 
+function regenerateSession(req: express.Request): Promise<void> {
+    if (typeof req.session?.regenerate !== 'function') {
+        return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+        req.session.regenerate(err => (err ? reject(err) : resolve()));
+    });
+}
+
 const login = asyncController(async (req: express.Request, res: express.Response) => {
     setNoStoreHeaders(res);
+    if (req.session.user_id) {
+        return res.status(400).send({ error: 'Already signed in' });
+    }
     try {
         const username = req.body?.username;
         const password = req.body?.password;
         const user = await authUser(username, password);
         if (user.user_id) {
+            await regenerateSession(req);
             req.session.user_id = user.user_id;
+            req.session.created_at = Date.now();
             return res.status(200).send({ user_id: user.user_id });
         }
         req.session.user_id = undefined;
+        req.session.created_at = undefined;
         if (user.retryAfterSeconds) {
             res.setHeader('Retry-After', String(user.retryAfterSeconds));
         }

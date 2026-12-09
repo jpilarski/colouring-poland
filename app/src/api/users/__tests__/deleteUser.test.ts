@@ -146,11 +146,36 @@ describe('User Soft-Delete & Session Revocation', () => {
             expect(res.body).toEqual({ error: 'Must be logged in' });
         });
 
+        it('returns HTTP 400 when password is missing and HTTP 401 when password is invalid', async () => {
+            const verifySpy = jest.spyOn(userService, 'verifyUserPassword').mockResolvedValue(false);
+
+            const reqMissing: any = { session: { user_id: '00000000-0000-4000-8000-000000000001' }, body: {} };
+            const resMissing = createMockRes();
+            userController.deleteCurrentUser(reqMissing, resMissing, jest.fn());
+            await flushAsync();
+            expect(resMissing.statusCode).toBe(400);
+
+            const reqWrong: any = {
+                session: { user_id: '00000000-0000-4000-8000-000000000001' },
+                body: { password: 'WrongPassword1!' }
+            };
+            const resWrong = createMockRes();
+            userController.deleteCurrentUser(reqWrong, resWrong, jest.fn());
+            await flushAsync();
+            expect(resWrong.statusCode).toBe(401);
+
+            verifySpy.mockRestore();
+        });
+
         it('deletes user and destroys session on success', async () => {
+            const verifySpy = jest.spyOn(userService, 'verifyUserPassword').mockResolvedValue(true);
             const deleteSpy = jest.spyOn(userService, 'deleteUser').mockResolvedValue({ success: true });
             const logoutSpy = jest.spyOn(userService, 'logout').mockResolvedValue(undefined);
 
-            const req: any = { session: { user_id: '00000000-0000-4000-8000-000000000001' } };
+            const req: any = {
+                session: { user_id: '00000000-0000-4000-8000-000000000001' },
+                body: { password: 'ExamplePass2026!' }
+            };
             const res = createMockRes();
             const next = jest.fn();
 
@@ -169,15 +194,20 @@ describe('User Soft-Delete & Session Revocation', () => {
             expect(res.headers['cache-control']).toBe('no-store');
             expect(res.body).toEqual({ success: true });
 
+            verifySpy.mockRestore();
             deleteSpy.mockRestore();
             logoutSpy.mockRestore();
         });
 
         it('returns HTTP 404 and clears stale session when user is not found or already deleted', async () => {
+            const verifySpy = jest.spyOn(userService, 'verifyUserPassword').mockResolvedValue(true);
             const deleteSpy = jest.spyOn(userService, 'deleteUser').mockResolvedValue({ error: 'User not found or already deleted' });
             const logoutSpy = jest.spyOn(userService, 'logout').mockResolvedValue(undefined);
 
-            const req: any = { session: { user_id: '00000000-0000-4000-8000-000000000099' } };
+            const req: any = {
+                session: { user_id: '00000000-0000-4000-8000-000000000099' },
+                body: { password: 'ExamplePass2026!' }
+            };
             const res = createMockRes();
             const next = jest.fn();
 
@@ -189,15 +219,20 @@ describe('User Soft-Delete & Session Revocation', () => {
             expect(logoutSpy).toHaveBeenCalledWith(req.session);
             expect(res.clearCookie).toHaveBeenCalled();
 
+            verifySpy.mockRestore();
             deleteSpy.mockRestore();
             logoutSpy.mockRestore();
         });
 
         it('returns HTTP 500 and skips logout when deleteUser returns a database error', async () => {
+            const verifySpy = jest.spyOn(userService, 'verifyUserPassword').mockResolvedValue(true);
             const deleteSpy = jest.spyOn(userService, 'deleteUser').mockResolvedValue({ error: 'Database error' });
             const logoutSpy = jest.spyOn(userService, 'logout').mockResolvedValue(undefined);
 
-            const req: any = { session: { user_id: '00000000-0000-4000-8000-000000000001' } };
+            const req: any = {
+                session: { user_id: '00000000-0000-4000-8000-000000000001' },
+                body: { password: 'ExamplePass2026!' }
+            };
             const res = createMockRes();
             const next = jest.fn();
 
@@ -208,6 +243,7 @@ describe('User Soft-Delete & Session Revocation', () => {
             expect(res.body).toEqual({ error: 'Database error' });
             expect(logoutSpy).not.toHaveBeenCalled();
 
+            verifySpy.mockRestore();
             deleteSpy.mockRestore();
             logoutSpy.mockRestore();
         });

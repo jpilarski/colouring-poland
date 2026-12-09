@@ -20,6 +20,8 @@ jest.mock('../../dataAccess/user', () => ({
     selectUserById: jest.fn(),
     selectUserByEmail: jest.fn(),
     updateUserAPIKey: jest.fn(),
+    clearUserAPIKey: jest.fn(),
+    verifyUserPasswordById: jest.fn(),
     selectUserIdByAPIKey: jest.fn(),
     revokeAllUserSessions: jest.fn(),
     softDeleteUserById: jest.fn(),

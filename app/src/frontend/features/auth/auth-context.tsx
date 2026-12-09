@@ -13,13 +13,15 @@ interface AuthContextState {
     userError: string;
     login: (data: UserLoginData, cb?: (err) => void) => void;
     logout: (cb?: (err) => void) => void;
+    logoutAll: (cb?: (err) => void) => void;
     signup: (
         data: UserSignupData,
         cb?: (err) => void,
         onPendingActivation?: (msg: string) => void
     ) => void;
     generateApiKey: (cb?: (err) => void) => Promise<string | undefined>;
-    deleteAccount: (cb?: (err) => void, onSuccess?: () => void) => void;
+    revokeApiKey: (cb?: (err) => void) => Promise<boolean>;
+    deleteAccount: (password: string, cb?: (err) => void, onSuccess?: () => void) => void;
 }
 
 const stub = (): never => {
@@ -33,8 +35,10 @@ export const AuthContext = createContext<AuthContextState>({
     userError: undefined,
     login: stub,
     logout: stub,
+    logoutAll: stub,
     signup: stub,
     generateApiKey: stub,
+    revokeApiKey: stub,
     deleteAccount: stub,
 });
 
@@ -99,6 +103,25 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
             cb(err?.data?.error || 'Error logging out');
         }
 
+    }, [isAuthenticated]);
+
+    const logoutAll = useCallback(async (cb: (err) => void = noop) => {
+        if (!isAuthenticated) {
+            return;
+        }
+        setIsLoading(true);
+        try {
+            const res = await authApi.logoutAll();
+            if (res.error) {
+                setIsLoading(false);
+                cb(res.error);
+            } else {
+                setIsAuthenticated(false);
+            }
+        } catch (err: any) {
+            setIsLoading(false);
+            cb(err?.data?.error || 'Error logging out from all devices');
+        }
     }, [isAuthenticated]);
 
     const signup = useCallback(async (
@@ -168,9 +191,24 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
         }
     }, []);
 
-    const deleteAccount = useCallback(async (cb = noop, onSuccess?: () => void) => {
+    const revokeApiKey = useCallback(async (cb: (err) => void = noop): Promise<boolean> => {
         try {
-            const data = await authApi.deleteAccount();
+            const res = await authApi.revokeApiKey();
+            if (res.error) {
+                cb(res.error);
+                return false;
+            }
+            updateUserData();
+            return true;
+        } catch (err: any) {
+            cb(err?.data?.error || 'Error revoking API key.');
+            return false;
+        }
+    }, []);
+
+    const deleteAccount = useCallback(async (password: string, cb = noop, onSuccess?: () => void) => {
+        try {
+            const data = await authApi.deleteAccount(password);
             if (data.error) {
                 cb(data.error);
             } else if (onSuccess) {
@@ -207,8 +245,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
             userError,
             login,
             logout,
+            logoutAll,
             signup,
             generateApiKey,
+            revokeApiKey,
             deleteAccount,
         }}>
             {children}

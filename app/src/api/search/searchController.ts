@@ -11,6 +11,11 @@ const searchLocations = asyncController(async (req: express.Request, res: expres
     }
 
     const searchTerm = rawSearchTerm.trim();
+    if (searchTerm.length > 100) {
+        return res.status(400).send({
+            error: 'Search term is too long (max 100 characters)'
+        });
+    }
     const results = await queryLocation(searchTerm);
     if (typeof results === 'undefined') {
         return res.status(500).send({

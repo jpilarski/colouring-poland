@@ -36,6 +36,9 @@ export const authApi = {
     logout: (): Promise<AuthApiResponse> =>
         apiPost<AuthApiResponse>('/api/logout'),
 
+    logoutAll: (): Promise<AuthApiResponse> =>
+        apiPost<AuthApiResponse>('/api/users/me/logout-all'),
+
     signup: (payload: UserSignupPayload): Promise<AuthApiResponse> =>
         apiPost<AuthApiResponse>('/api/users', {
             username: payload.username,
@@ -50,8 +53,11 @@ export const authApi = {
     generateApiKey: (): Promise<AuthApiResponse> =>
         apiPost<AuthApiResponse>('/api/key'),
 
-    deleteAccount: (): Promise<AuthApiResponse> =>
-        apiDelete<AuthApiResponse>('/api/users/me'),
+    revokeApiKey: (): Promise<AuthApiResponse> =>
+        apiDelete<AuthApiResponse>('/api/users/me/api-key'),
+
+    deleteAccount: (password: string): Promise<AuthApiResponse> =>
+        apiDelete<AuthApiResponse>('/api/users/me', { password }),
 
     requestPasswordReset: (email: string): Promise<PasswordResetResponse> =>
         apiPut<PasswordResetResponse>('/api/users/password', { email }),

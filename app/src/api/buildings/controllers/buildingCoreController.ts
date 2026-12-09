@@ -19,8 +19,9 @@ const getBuildingById = asyncController(async (req: express.Request, res: expres
         setNoStoreHeaders(res);
         let userId: string | undefined;
         try {
+            const apiKeyHeader = typeof req.headers?.['x-api-key'] === 'string' ? req.headers['x-api-key'] : undefined;
             userId = req.session.user_id ?? (
-                req.query.api_key && await userService.authAPIUser(String(req.query.api_key))
+                apiKeyHeader ? await userService.authAPIUser(apiKeyHeader) : undefined
             );
         } catch (error: any) {
             console.error('Error authenticating API key:', error?.code || 'UNKNOWN', error?.message || 'Unexpected error');
@@ -42,8 +43,9 @@ const updateBuildingById = asyncController(async (req: express.Request, res: exp
     let userId: string | undefined;
 
     try {
+        const apiKeyHeader = typeof req.headers?.['x-api-key'] === 'string' ? req.headers['x-api-key'] : undefined;
         userId = req.session.user_id ?? (
-            req.query.api_key && await userService.authAPIUser(String(req.query.api_key))
+            apiKeyHeader ? await userService.authAPIUser(apiKeyHeader) : undefined
         );
     } catch (error: any) {
         console.error('Error authenticating API key:', error?.code || 'UNKNOWN', error?.message || 'Unexpected error');

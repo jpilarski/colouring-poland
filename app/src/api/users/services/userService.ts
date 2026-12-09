@@ -15,6 +15,8 @@ import {
     selectUserById,
     selectUserByEmail,
     updateUserAPIKey,
+    clearUserAPIKey,
+    verifyUserPasswordById,
     selectUserIdByAPIKey,
     revokeAllUserSessions,
     softDeleteUserById,
@@ -27,7 +29,8 @@ import { ccConfig as config } from '../../../config';
 import {
     getActivationTokenTtlHours,
     getAuthLockoutMinutes,
-    getAuthMaxFailedAttempts
+    getAuthMaxFailedAttempts,
+    getPasswordPolicy
 } from '../../config/runtimeConfig';
 import { transporter } from './emailService';
 
@@ -153,7 +156,13 @@ async function activateUser(rawToken: string): Promise<{ success?: boolean; user
 }
 
 async function authUser(username: string, password: string): Promise<AuthUserResult> {
-    if (typeof username !== 'string' || typeof password !== 'string' || username.length === 0 || password.length === 0) {
+    if (
+        typeof username !== 'string' ||
+        typeof password !== 'string' ||
+        username.length === 0 ||
+        password.length === 0 ||
+        password.length > getPasswordPolicy().maxLength
+    ) {
         return { error: INVALID_CREDENTIALS_ERROR, statusCode: 401 };
     }
     const user = await selectUserAuthData(username, password);
@@ -175,7 +184,7 @@ async function authUser(username: string, password: string): Promise<AuthUserRes
         }
     }
     if (!user.auth_ok) {
-        console.error(`Authentication failed for user ${username}`);
+        console.error('Authentication failed for account');
         const maxAttempts = getAuthMaxFailedAttempts();
         const lockoutMinutes = getAuthLockoutMinutes();
         const attemptState = await recordFailedLoginAttempt(user.user_id, maxAttempts, lockoutMinutes);
@@ -219,6 +228,17 @@ async function getNewUserAPIKey(id: string): Promise<{ api_key?: string; error?:
     return { api_key: rawApiKey };
 }
 
+async function revokeUserAPIKey(id: string): Promise<{ success?: boolean; error?: string }> {
+    return clearUserAPIKey(id);
+}
+
+async function verifyUserPassword(userId: string, password: string): Promise<boolean> {
+    if (typeof password !== 'string' || password.length === 0 || password.length > getPasswordPolicy().maxLength) {
+        return false;
+    }
+    return verifyUserPasswordById(userId, password);
+}
+
 async function authAPIUser(rawKey: string): Promise<string | undefined> {
     if (typeof rawKey !== 'string' || rawKey.trim().length === 0) return undefined;
     return selectUserIdByAPIKey(hashTokenSha256(rawKey.trim()));
@@ -251,6 +271,8 @@ export {
     activateUser,
     authUser,
     getNewUserAPIKey,
+    revokeUserAPIKey,
+    verifyUserPassword,
     authAPIUser,
     revokeUserSessions,
     deleteUser,

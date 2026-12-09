@@ -17,6 +17,7 @@ import {
 } from './api/common/securityHeadersConfig';
 import {
     createSessionOptions,
+    enforceAbsoluteSessionTimeout,
     SESSION_PRUNE_INTERVAL_SECONDS
 } from './api/common/sessionConfig';
 import db from './db';
@@ -55,6 +56,7 @@ const sessionStore = new pgSession({
 });
 const sess: session.SessionOptions = createSessionOptions(sessionStore, isProduction);
 server.use(session(sess));
+server.use(enforceAbsoluteSessionTimeout(isProduction));
 
 // issue CSRF double-submit cookie for browser sessions
 server.use(csrfCookieMiddleware(isProduction));
