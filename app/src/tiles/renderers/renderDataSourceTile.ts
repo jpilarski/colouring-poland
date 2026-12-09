@@ -4,6 +4,7 @@ import { promisify } from "util";
 
 import { TableDefinitionFunction, VariablesFunction, Tile, TileParams } from "../types";
 import { getBbox, TILE_SIZE } from "../util";
+import { ConcurrencySemaphore, parseMaxConcurrency } from "./concurrencySemaphore";
 
 
 const TILE_BUFFER_SIZE = 64;
@@ -29,6 +30,7 @@ if (mapnik.register_default_input_plugins) {
 mapnik.register_default_fonts();
 
 const stylePath = path.join(__dirname, 'map_styles', 'polygon.xml');
+const mapnikSemaphore = new ConcurrencySemaphore(parseMaxConcurrency(process.env.TILES_MAX_CONCURRENCY));
 
 async function renderDataSourceTile(
     { tileset, z, x, y, scale }: TileParams,
@@ -36,6 +38,7 @@ async function renderDataSourceTile(
     getTableDefinitionFn: TableDefinitionFunction,
     getVariablesFn: VariablesFunction
 ): Promise<Tile> {
+    return mapnikSemaphore.run(async () => {
     const bbox = getBbox(z, x, y);
 
     const tileSize = TILE_SIZE * scale;
@@ -61,6 +64,7 @@ async function renderDataSourceTile(
     const rendered = await promisify(map.render.bind(map))(im, { variables: vars });
 
     return await promisify(rendered.encode.bind(rendered))('png');
+    });
 }
 
 export {

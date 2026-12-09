@@ -7,6 +7,7 @@ import { UserError } from '../../errors';
 import { aggregateUserAttributes } from './domainLogic/aggregateUserAttributes';
 import { processBuildingUpdate } from './domainLogic/processBuildingUpdate';
 import { validateChangeSet } from './domainLogic/validateUpdate';
+import { invalidateMapStatsCache } from '../../mapStats/mapStatsController';
 import { expireBuildingTileCache } from './tileCache';
 
 export async function editBuilding(
@@ -78,6 +79,7 @@ export async function editBuilding(
     });
 
     await expireBuildingTileCache(buildingId);
+    invalidateMapStatsCache();
 
     return finalUpdate;
 }

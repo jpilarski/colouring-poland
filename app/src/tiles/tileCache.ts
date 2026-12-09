@@ -110,8 +110,8 @@ class TileCache {
         } catch (err) { }
     }
 
-    async removeAllAtBbox(bbox: BoundingBox): Promise<void> {
-        const removePromises: Promise<void>[] = [];
+    async removeAllAtBbox(bbox: BoundingBox, batchSize: number = 50): Promise<void> {
+        const tilesToRemove: TileParams[] = [];
         const maxCacheZoom = Math.min(this.cacheDomain.maxZoom, 18);
         for (const tileset of this.cacheDomain.tilesets) {
             if (!this.shouldBulkClearTileset(tileset)) continue;
@@ -121,13 +121,17 @@ class TileCache {
                 for (let x = tileBounds.minX; x <= tileBounds.maxX; x++) {
                     for (let y = tileBounds.minY; y <= tileBounds.maxY; y++) {
                         for (const scale of this.cacheDomain.scales) {
-                            removePromises.push(this.remove({ tileset, z, x, y, scale }));
+                            tilesToRemove.push({ tileset, z, x, y, scale });
                         }
                     }
                 }
             }
         }
-        await Promise.all(removePromises);
+        const safeBatchSize = Math.max(1, Math.floor(batchSize));
+        for (let i = 0; i < tilesToRemove.length; i += safeBatchSize) {
+            const batch = tilesToRemove.slice(i, i + safeBatchSize);
+            await Promise.all(batch.map(tileParams => this.remove(tileParams)));
+        }
     }
 
     private cacheLocation({ tileset, z, x, y, scale }: TileParams): CacheLocation {
