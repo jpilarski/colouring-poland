@@ -29,7 +29,7 @@ function runMiddleware(
 }
 
 describe('HTTP Security Headers Configuration (Helmet & CSP)', () => {
-    it('emits hardened production headers including HSTS, CSP with OSM/Mapbox tiles, and no dev ports', () => {
+    it('emits hardened production headers without unsafe-inline scriptSrc or mapbox domains', () => {
         const middleware = helmet(createHelmetOptions(true));
         const headers = runMiddleware(middleware);
 
@@ -42,7 +42,8 @@ describe('HTTP Security Headers Configuration (Helmet & CSP)', () => {
 
         const csp = String(headers['content-security-policy']);
         expect(csp).toContain("default-src 'self'");
-        expect(csp).toContain("img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.openstreetmap.org https://*.tiles.mapbox.com");
+        expect(csp).toContain("script-src 'self';");
+        expect(csp).toContain("img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.openstreetmap.org");
         expect(csp).toContain("worker-src 'self' blob:");
         expect(csp).toContain("child-src 'self' blob:");
         expect(csp).toContain("frame-ancestors 'self'");
@@ -50,6 +51,7 @@ describe('HTTP Security Headers Configuration (Helmet & CSP)', () => {
         expect(csp).toContain('upgrade-insecure-requests');
         expect(csp).not.toContain('localhost:3001');
         expect(csp).not.toContain("'unsafe-eval'");
+        expect(csp).not.toContain('mapbox.com');
     });
 
     it('disables HSTS and upgrade-insecure-requests in development while permitting Razzle port 3001', () => {
@@ -69,6 +71,7 @@ describe('HTTP Security Headers Configuration (Helmet & CSP)', () => {
         expect(csp).toContain("worker-src 'self' blob:");
         expect(csp).toContain("child-src 'self' blob:");
         expect(csp).not.toContain('upgrade-insecure-requests');
+        expect(csp).not.toContain('mapbox.com');
     });
 
     it('sets Permissions-Policy restricting unused hardware sensors', () => {

@@ -10,6 +10,7 @@ import session from 'express-session';
 import helmet from 'helmet';
 
 import apiServer from './api/api';
+import { csrfCookieMiddleware } from './api/common/csrfProtection';
 import {
     createHelmetOptions,
     permissionsPolicyMiddleware
@@ -38,6 +39,9 @@ if (publicDir == undefined) {
 }
 server.use(express.static(publicDir));
 
+// serve map tiles BEFORE session middleware to avoid touching user_sessions on tile bursts
+server.use('/tiles', tileserver);
+
 // handle user sessions
 if (isProduction) {
     // trust first proxy
@@ -52,7 +56,9 @@ const sessionStore = new pgSession({
 const sess: session.SessionOptions = createSessionOptions(sessionStore, isProduction);
 server.use(session(sess));
 
-server.use('/tiles', tileserver);
+// issue CSRF double-submit cookie for browser sessions
+server.use(csrfCookieMiddleware(isProduction));
+
 server.use('/api', apiServer);
 server.use(frontendRoute);
 

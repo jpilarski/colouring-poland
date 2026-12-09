@@ -16,9 +16,9 @@ export function createHelmetOptions(isProduction: boolean): HelmetOptions {
             directives: {
                 defaultSrc: ["'self'"],
                 scriptSrc: isProduction
-                    ? ["'self'", "'unsafe-inline'"]
+                    ? ["'self'"]
                     : ["'self'", "'unsafe-inline'", "'unsafe-eval'", ...devSources],
-                styleSrc: ["'self'", "'unsafe-inline'", 'https://api.mapbox.com', ...devSources],
+                styleSrc: ["'self'", "'unsafe-inline'", ...devSources],
                 imgSrc: [
                     "'self'",
                     'data:',
@@ -26,14 +26,11 @@ export function createHelmetOptions(isProduction: boolean): HelmetOptions {
                     'https://tile.openstreetmap.org',
                     'https://*.tile.openstreetmap.org',
                     'https://*.openstreetmap.org',
-                    'https://*.tiles.mapbox.com',
                     ...devSources
                 ],
                 fontSrc: ["'self'", 'data:', ...devSources],
                 connectSrc: [
                     "'self'",
-                    'https://api.mapbox.com',
-                    'https://events.mapbox.com',
                     ...devConnectSources
                 ],
                 workerSrc: ["'self'", 'blob:'],

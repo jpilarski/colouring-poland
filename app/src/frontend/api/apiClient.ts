@@ -7,6 +7,24 @@ export interface ApiOptions {
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
+function getCsrfTokenFromCookie(): string | undefined {
+    if (typeof document === 'undefined' || !document.cookie) {
+        return undefined;
+    }
+    const prefix = 'cp.csrf=';
+    for (const part of document.cookie.split(';')) {
+        const trimmed = part.trim();
+        if (trimmed.startsWith(prefix)) {
+            try {
+                return decodeURIComponent(trimmed.slice(prefix.length));
+            } catch {
+                return trimmed.slice(prefix.length);
+            }
+        }
+    }
+    return undefined;
+}
+
 export async function apiRequest<T = any>(
     path: string,
     method: HttpMethod = 'GET',
@@ -17,6 +35,13 @@ export async function apiRequest<T = any>(
         'Content-Type': 'application/json',
         ...(options?.headers || {})
     };
+
+    if (method !== 'GET') {
+        const csrfToken = getCsrfTokenFromCookie();
+        if (csrfToken && !headers['X-CSRF-Token'] && !headers['x-csrf-token']) {
+            headers['X-CSRF-Token'] = csrfToken;
+        }
+    }
 
     const res = await fetch(path, {
         method,
@@ -58,6 +83,6 @@ export function apiPut<T = any>(path: string, data?: object, options?: ApiOption
     return apiRequest<T>(path, 'PUT', data, options);
 }
 
-export function apiDelete<T = any>(path: string, options?: ApiOptions): Promise<T> {
-    return apiRequest<T>(path, 'DELETE', null, options);
+export function apiDelete<T = any>(path: string, data?: object | null, options?: ApiOptions): Promise<T> {
+    return apiRequest<T>(path, 'DELETE', data ?? null, options);
 }

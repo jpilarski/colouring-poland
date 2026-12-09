@@ -150,9 +150,7 @@ function renderHTML(context, data, req, res) {
     </head>
     <body>
         <div id="root">${markup}</div>
-        <script>
-          window.__PRELOADED_STATE__ = ${serialize(data)}
-        </script>
+        <script id="preloaded-state" type="application/json">${serialize(data, { isJSON: true })}</script>
     </body>
 </html>`
         );
