@@ -164,7 +164,7 @@ export function getPasswordPolicy(): PasswordPolicyConfig {
         requireSpecial: parseBoolEnv(process.env.PASSWORD_REQUIRE_SPECIAL, true),
         maxAgeDays: parseIntEnv(process.env.PASSWORD_MAX_AGE_DAYS, 180, 0, 3650),
         historyCount: parseIntEnv(process.env.PASSWORD_HISTORY_COUNT, 5, 0, 50),
-        minAgeHours: parseIntEnv(process.env.PASSWORD_MIN_AGE_HOURS, 24, 0, 720),
+        minAgeHours: parseIntEnv(process.env.PASSWORD_MIN_AGE_HOURS, 0, 0, 720),
         hibpEnabled: parseBoolEnv(process.env.PASSWORD_HIBP_ENABLED, false)
     };
 }

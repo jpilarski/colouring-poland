@@ -14,6 +14,7 @@ router.route('/me')
 
 router.post('/me/logout-all', userController.logoutAllDevices);
 router.delete('/me/api-key', userController.revokeApiKey);
+router.put('/me/password', passwordResetLimiter, userController.changeCurrentUserPassword);
 
 router.put('/password', passwordResetLimiter, userController.resetPassword);
 

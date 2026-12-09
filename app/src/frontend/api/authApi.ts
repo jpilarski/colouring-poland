@@ -72,6 +72,12 @@ export const authApi = {
     revokeApiKey: (): Promise<AuthApiResponse> =>
         apiDelete<AuthApiResponse>('/api/users/me/api-key'),
 
+    changePassword: (payload: { currentPassword: string; newPassword: string }): Promise<AuthApiResponse> =>
+        apiPut<AuthApiResponse>('/api/users/me/password', {
+            current_password: payload.currentPassword,
+            new_password: payload.newPassword
+        }),
+
     deleteAccount: (password: string): Promise<AuthApiResponse> =>
         apiDelete<AuthApiResponse>('/api/users/me', { password }),
 

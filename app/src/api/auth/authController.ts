@@ -37,7 +37,10 @@ const login = asyncController(async (req: express.Request, res: express.Response
         if (user.retryAfterSeconds) {
             res.setHeader('Retry-After', String(user.retryAfterSeconds));
         }
-        return res.status(user.statusCode ?? 401).send({ error: user.error });
+        return res.status(user.statusCode ?? 401).send({
+            error: user.error,
+            ...(user.passwordExpired ? { password_expired: true } : {})
+        });
     } catch (error: any) {
         console.error('Error in login controller:', error?.code || 'UNKNOWN', error?.message || 'Unexpected error');
         res.status(500).send({ error: 'Authentication service error.' });

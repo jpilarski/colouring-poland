@@ -14,6 +14,7 @@ export interface UserAuthRow {
     blocked_reason?: string;
     failed_login_attempts: number;
     lockout_until: Date | null;
+    password_last_changed?: Date | null;
 }
 
 export interface FailedLoginAttemptResult {
@@ -26,6 +27,8 @@ export interface UserProfileRow {
     email: string;
     registered: string;
     has_api_key: boolean;
+    last_login_at?: string | null;
+    password_last_changed?: string | null;
 }
 
 export interface UserEmailRow {
@@ -208,23 +211,30 @@ export async function consumeRegistrationTokenAndInsertUser(
             if (!tokenRow) {
                 return { error: 'Invalid or expired registration token', invalidToken: true };
             }
-            const userRow = await t.one<{ user_id: string }>(
+            const userRow = await t.one<{ user_id: string; pass: string }>(
                 `INSERT INTO users (
                     user_id,
                     username,
                     email,
                     pass,
-                    is_active
+                    is_active,
+                    password_last_changed
                 )
                 VALUES (
                     gen_random_uuid(),
                     $1,
                     lower(trim($2)),
                     crypt($3, gen_salt('bf', 10)),
-                    true
+                    true,
+                    now()
                 )
-                RETURNING user_id`,
+                RETURNING user_id, pass`,
                 [username, tokenRow.email, pass]
+            );
+            await t.none(
+                `INSERT INTO user_password_history (user_id, pass_hash)
+                VALUES ($1::uuid, $2)`,
+                [userRow.user_id, userRow.pass]
             );
             return { user_id: userRow.user_id };
         });
@@ -267,7 +277,8 @@ export async function selectUserAuthData(username: string, password: string): Pr
             blocked_on,
             blocked_reason,
             failed_login_attempts,
-            lockout_until
+            lockout_until,
+            password_last_changed
         FROM users
         WHERE lower(username) = lower($1) AND NOT is_deleted`,
         [username, password]
@@ -318,7 +329,13 @@ export async function recordSuccessfulLogin(userId: string): Promise<void> {
 export async function selectUserById(id: string): Promise<UserProfileRow | undefined> {
     try {
         const row = await db.oneOrNone<UserProfileRow>(
-            `SELECT username, email, date_trunc('minute', registered) as registered, (api_key IS NOT NULL) as has_api_key
+            `SELECT
+                username,
+                email,
+                date_trunc('minute', registered) as registered,
+                (api_key IS NOT NULL) as has_api_key,
+                last_login_at,
+                password_last_changed
             FROM users
             WHERE user_id = $1 AND NOT is_deleted`,
             [id]
@@ -415,6 +432,66 @@ export async function revokeAllUserSessions(userId: string, t?: ITask<any>): Pro
         [userId]
     );
     return result.rowCount;
+}
+
+export async function revokeOtherUserSessions(userId: string, keepSid?: string): Promise<number> {
+    const result = await db.result(
+        `DELETE FROM user_sessions
+        WHERE sess->>'user_id' = $1::text
+          AND ($2::text IS NULL OR sid <> $2::text)`,
+        [userId, keepSid ?? null]
+    );
+    return result.rowCount;
+}
+
+export async function selectUserPasswordLastChanged(userId: string): Promise<Date | null> {
+    const row = await db.oneOrNone<{ password_last_changed: Date | null }>(
+        `SELECT password_last_changed
+        FROM users
+        WHERE user_id = $1::uuid AND NOT is_deleted`,
+        [userId]
+    );
+    return row?.password_last_changed ?? null;
+}
+
+export async function isPasswordInHistory(
+    userId: string,
+    candidatePassword: string,
+    historyCount: number
+): Promise<boolean> {
+    const limit = Math.max(0, Math.floor(historyCount));
+    const row = await db.one<{ reused: boolean }>(
+        `SELECT EXISTS (
+            SELECT 1
+            FROM users
+            WHERE user_id = $1::uuid
+              AND NOT is_deleted
+              AND pass IS NOT NULL
+              AND pass = crypt($2, pass)
+            UNION ALL
+            SELECT 1
+            FROM (
+                SELECT pass_hash
+                FROM user_password_history
+                WHERE user_id = $1::uuid
+                ORDER BY created_at DESC, id DESC
+                LIMIT $3
+            ) h
+            WHERE h.pass_hash = crypt($2, h.pass_hash)
+        ) AS reused`,
+        [userId, candidatePassword, limit]
+    );
+    return Boolean(row.reused);
+}
+
+export async function peekPasswordResetTokenUserId(tokenHash: string): Promise<string | undefined> {
+    const row = await db.oneOrNone<{ user_id: string }>(
+        `SELECT user_id
+        FROM user_password_reset_tokens
+        WHERE token = $1 AND NOT used AND now() < expires_on`,
+        [tokenHash]
+    );
+    return row?.user_id;
 }
 
 export async function softDeleteUserById(id: string): Promise<{ success?: boolean; error?: string }> {
@@ -521,27 +598,55 @@ export async function purgeExpiredPasswordResetTokens(retentionHours: number = 2
     return result.rowCount;
 }
 
-export async function updateUserPassword(userId: string, newPassword: string): Promise<void> {
-    await db.none(
-        `UPDATE users
-        SET
-            pass = crypt($1, gen_salt('bf', 10)),
-            password_last_changed = now(),
-            failed_login_attempts = 0,
-            lockout_until = NULL,
-            is_blocked = CASE
-                WHEN blocked_reason = 'inactivity_over_1_year' THEN false
-                ELSE is_blocked
-            END,
-            blocked_on = CASE
-                WHEN blocked_reason = 'inactivity_over_1_year' THEN NULL
-                ELSE blocked_on
-            END,
-            blocked_reason = CASE
-                WHEN blocked_reason = 'inactivity_over_1_year' THEN NULL
-                ELSE blocked_reason
-            END
-        WHERE user_id = $2::uuid`,
-        [newPassword, userId]
-    );
+export async function updateUserPassword(
+    userId: string,
+    newPassword: string,
+    maxHistoryCount: number = 5
+): Promise<void> {
+    await db.tx(async t => {
+        const updated = await t.oneOrNone<{ pass: string }>(
+            `UPDATE users
+            SET
+                pass = crypt($1, gen_salt('bf', 10)),
+                password_last_changed = now(),
+                failed_login_attempts = 0,
+                lockout_until = NULL,
+                is_blocked = CASE
+                    WHEN blocked_reason = 'inactivity_over_1_year' THEN false
+                    ELSE is_blocked
+                END,
+                blocked_on = CASE
+                    WHEN blocked_reason = 'inactivity_over_1_year' THEN NULL
+                    ELSE blocked_on
+                END,
+                blocked_reason = CASE
+                    WHEN blocked_reason = 'inactivity_over_1_year' THEN NULL
+                    ELSE blocked_reason
+                END
+            WHERE user_id = $2::uuid
+            RETURNING pass`,
+            [newPassword, userId]
+        );
+
+        if (updated?.pass) {
+            await t.none(
+                `INSERT INTO user_password_history (user_id, pass_hash)
+                VALUES ($1::uuid, $2)`,
+                [userId, updated.pass]
+            );
+            const keepCount = Math.max(1, Math.floor(maxHistoryCount));
+            await t.none(
+                `DELETE FROM user_password_history
+                WHERE user_id = $1::uuid
+                  AND id NOT IN (
+                      SELECT id
+                      FROM user_password_history
+                      WHERE user_id = $1::uuid
+                      ORDER BY created_at DESC, id DESC
+                      LIMIT $2
+                  )`,
+                [userId, keepCount]
+            );
+        }
+    });
 }

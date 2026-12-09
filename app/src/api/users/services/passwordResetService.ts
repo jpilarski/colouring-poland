@@ -1,15 +1,18 @@
 import nodemailer from 'nodemailer';
 import url, { URL } from 'url';
 
+import { assertPasswordNotCompromised } from '../../common/passwordLeakCheck';
 import { generatePasswordResetToken, hashTokenSha256 } from '../../common/tokens';
 import { validatePassword } from '../../common/validation';
-import { TokenVerificationError } from '../../errors';
+import { TokenVerificationError, ValidationError } from '../../errors';
 import { transporter } from './emailService';
 import * as userService from './userService';
 import {
     hasRecentPasswordResetToken,
     invalidateUserPasswordResetTokens,
     insertPasswordResetToken,
+    isPasswordInHistory,
+    peekPasswordResetTokenUserId,
     consumePasswordResetToken,
     purgeExpiredPasswordResetTokens,
     revokeAllUserSessions,
@@ -18,6 +21,7 @@ import {
 import { ccConfig as config } from '../../../config';
 import {
     getEmailCooldownSeconds,
+    getPasswordPolicy,
     getPasswordResetTokenRetentionHours,
     getPasswordResetTokenTtlHours
 } from '../../config/runtimeConfig';
@@ -61,10 +65,25 @@ async function resetPassword(passwordResetToken: string, newPassword: string): P
     if (typeof passwordResetToken !== 'string' || passwordResetToken.trim().length === 0) {
         throw new TokenVerificationError('Password reset token could not be verified');
     }
+    await assertPasswordNotCompromised(newPassword);
 
-    const userId = await consumePasswordResetToken(hashTokenSha256(passwordResetToken.trim()));
+    const tokenHash = hashTokenSha256(passwordResetToken.trim());
+    const policy = getPasswordPolicy();
+    if (policy.historyCount > 0 && typeof peekPasswordResetTokenUserId === 'function') {
+        const candidateUserId = await peekPasswordResetTokenUserId(tokenHash);
+        if (candidateUserId != undefined) {
+            const reused = await isPasswordInHistory(candidateUserId, newPassword, policy.historyCount);
+            if (reused) {
+                throw new ValidationError(
+                    `Nowe hasło nie może być takie samo jak żadne z ostatnich ${policy.historyCount} używanych haseł.`
+                );
+            }
+        }
+    }
+
+    const userId = await consumePasswordResetToken(tokenHash);
     if (userId != undefined) {
-        await updateUserPassword(userId, newPassword);
+        await updateUserPassword(userId, newPassword, policy.historyCount);
         await revokeAllUserSessions(userId);
         await purgeExpiredPasswordResetTokens(getPasswordResetTokenRetentionHours()).catch(err => {
             console.error('Error purging expired reset tokens:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');

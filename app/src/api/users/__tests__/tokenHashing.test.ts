@@ -30,6 +30,8 @@ jest.mock('../../dataAccess/user', () => ({
     hasRecentPasswordResetToken: jest.fn(),
     invalidateUserPasswordResetTokens: jest.fn(),
     insertPasswordResetToken: jest.fn(),
+    isPasswordInHistory: jest.fn(),
+    peekPasswordResetTokenUserId: jest.fn(),
     consumePasswordResetToken: jest.fn(),
     purgeExpiredPasswordResetTokens: jest.fn(),
     updateUserPassword: jest.fn()
@@ -204,7 +206,7 @@ describe('SHA-256 Hashing for API Keys and Password Reset Tokens', () => {
 
         expect(resetUserId).toBe('00000000-0000-4000-8000-000000000001');
         expect(mockedDA.consumePasswordResetToken).toHaveBeenCalledWith(hashTokenSha256(rawToken));
-        expect(mockedDA.updateUserPassword).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001', 'ExamplePass2026!');
+        expect(mockedDA.updateUserPassword).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001', 'ExamplePass2026!', 5);
         expect(mockedDA.revokeAllUserSessions).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001');
         expect(mockedDA.purgeExpiredPasswordResetTokens).toHaveBeenCalledTimes(1);
     });

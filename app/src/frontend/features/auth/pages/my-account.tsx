@@ -1,11 +1,29 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { authApi } from '../../../api';
 import { useAuth } from '../auth-context';
 import ConfirmationModal from '../../../components/confirmation-modal';
 import ErrorBox from '../../../components/error-box';
+import InfoBox from '../../../components/info-box';
 import { SpinnerIcon } from '../../../components/icons';
 import { ccConfig as config } from '../../../config/ccConfig';
+import { PasswordChecklist, isPasswordValid } from '../components/password-checklist';
+
+function formatDateTime(value?: Date | string | null): string {
+    if (!value) return '-';
+    const dt = new Date(value);
+    if (Number.isNaN(dt.getTime())) {
+        return String(value);
+    }
+    return dt.toLocaleString('pl-PL', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
 
 export const MyAccountPage: React.FC = () => {
     const { isLoading, user, userError, logout, logoutAll, generateApiKey, revokeApiKey, deleteAccount } = useAuth();
@@ -14,7 +32,16 @@ export const MyAccountPage: React.FC = () => {
     const [deletePassword, setDeletePassword] = useState('');
     const [generatedApiKey, setGeneratedApiKey] = useState<string | undefined>(undefined);
     const [copiedApiKey, setCopiedApiKey] = useState(false);
-    const [error, setError] = useState(undefined);
+    const [error, setError] = useState<string | undefined>(undefined);
+
+    const [currentPassword, setCurrentPassword] = useState('');
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmNewPassword, setConfirmNewPassword] = useState('');
+    const [showPasswords, setShowPasswords] = useState(false);
+    const [passwordChangeLoading, setPasswordChangeLoading] = useState(false);
+    const [passwordChangeError, setPasswordChangeError] = useState<string | undefined>(undefined);
+    const [passwordChangeSuccess, setPasswordChangeSuccess] = useState<string | undefined>(undefined);
+
     const copyResetTimerRef = useRef<number | undefined>(undefined);
 
     useEffect(() => {
@@ -92,6 +119,43 @@ export const MyAccountPage: React.FC = () => {
         }
     }, [generatedApiKey]);
 
+    const handleChangePassword = useCallback(async (e: FormEvent) => {
+        e.preventDefault();
+        if (passwordChangeLoading) return;
+        setPasswordChangeError(undefined);
+        setPasswordChangeSuccess(undefined);
+
+        if (!isPasswordValid(newPassword)) {
+            setPasswordChangeError('Nowe hasło nie spełnia wszystkich wymagań bezpieczeństwa.');
+            return;
+        }
+        if (newPassword !== confirmNewPassword) {
+            setPasswordChangeError('Podane nowe hasła nie są identyczne.');
+            return;
+        }
+
+        setPasswordChangeLoading(true);
+        try {
+            const res = await authApi.changePassword({
+                currentPassword,
+                newPassword
+            });
+            if (res.error) {
+                setPasswordChangeError(res.error);
+            } else {
+                setPasswordChangeSuccess(res.message || 'Hasło zostało zmienione.');
+                setCurrentPassword('');
+                setNewPassword('');
+                setConfirmNewPassword('');
+            }
+        } catch (err: any) {
+            const msg = err?.data?.error || err?.message || 'Nie udało się zmienić hasła.';
+            setPasswordChangeError(msg);
+        } finally {
+            setPasswordChangeLoading(false);
+        }
+    }, [currentPassword, newPassword, confirmNewPassword, passwordChangeLoading]);
+
     const handleDeleteAccount = useCallback(() => {
         setError(undefined);
         setShowDeleteConfirm(false);
@@ -114,6 +178,7 @@ export const MyAccountPage: React.FC = () => {
 
     const issuesURL = config.githubURL + "/issues";
     const discussURL = config.githubURL + "/discussions";
+    const validNewPassword = isPasswordValid(newPassword);
 
     return (
         <article>
@@ -149,7 +214,89 @@ export const MyAccountPage: React.FC = () => {
                     <h3 className="h3">Email Address</h3>
                     <p>{user.email || '-'}</p>
                     <h3 className="h3">Registered</h3>
-                    <p>{user.registered.toString()}</p>
+                    <p>{user.registered ? formatDateTime(user.registered) : '-'}</p>
+                    <h3 className="h3">Ostatnie logowanie</h3>
+                    <p>{formatDateTime(user.last_login_at)}</p>
+                    <h3 className="h3">Ważność hasła</h3>
+                    <p>
+                        {user.password_expires_at
+                            ? `Wygasa: ${formatDateTime(user.password_expires_at)}`
+                            : 'Bezterminowe'}
+                    </p>
+
+                    <hr />
+                    <h2 className="h2">Zmień hasło</h2>
+                    {passwordChangeError && <ErrorBox msg={passwordChangeError} />}
+                    {passwordChangeSuccess && <InfoBox msg={passwordChangeSuccess} />}
+                    <form onSubmit={handleChangePassword}>
+                        <label htmlFor="current_password">Obecne hasło</label>
+                        <input
+                            id="current_password"
+                            name="current_password"
+                            type={showPasswords ? 'text' : 'password'}
+                            className="form-control"
+                            autoComplete="current-password"
+                            required
+                            value={currentPassword}
+                            onChange={e => setCurrentPassword(e.target.value)}
+                        />
+
+                        <label htmlFor="new_password">Nowe hasło</label>
+                        <input
+                            id="new_password"
+                            name="new_password"
+                            type={showPasswords ? 'text' : 'password'}
+                            className="form-control"
+                            autoComplete="new-password"
+                            required
+                            minLength={10}
+                            maxLength={128}
+                            value={newPassword}
+                            onChange={e => setNewPassword(e.target.value)}
+                        />
+                        <PasswordChecklist password={newPassword} />
+
+                        <label htmlFor="confirm_new_password">Potwierdź nowe hasło</label>
+                        <input
+                            id="confirm_new_password"
+                            name="confirm_new_password"
+                            type={showPasswords ? 'text' : 'password'}
+                            className="form-control"
+                            autoComplete="new-password"
+                            required
+                            minLength={10}
+                            maxLength={128}
+                            value={confirmNewPassword}
+                            onChange={e => setConfirmNewPassword(e.target.value)}
+                        />
+
+                        <div className="form-check mt-2">
+                            <input
+                                id="show_change_passwords"
+                                type="checkbox"
+                                className="form-check-input"
+                                checked={showPasswords}
+                                onChange={e => setShowPasswords(e.target.checked)}
+                            />
+                            <label htmlFor="show_change_passwords" className="form-check-label">
+                                Pokaż hasła
+                            </label>
+                        </div>
+
+                        <div className="buttons-container with-space">
+                            <input
+                                type="submit"
+                                className="btn btn-primary"
+                                value={passwordChangeLoading ? 'Zapisywanie...' : 'Zmień hasło'}
+                                disabled={
+                                    passwordChangeLoading ||
+                                    !currentPassword ||
+                                    !validNewPassword ||
+                                    newPassword !== confirmNewPassword
+                                }
+                            />
+                        </div>
+                    </form>
 
                     <hr />
 

@@ -6,6 +6,7 @@ import {
     generateApiKey,
     hashTokenSha256
 } from '../../common/tokens';
+import { assertPasswordNotCompromised } from '../../common/passwordLeakCheck';
 import {
     validateAcceptedTerms,
     validateEmail,
@@ -28,16 +29,20 @@ import {
     existsNonDeletedUserByEmail,
     insertRegistrationToken,
     invalidateUserPasswordResetTokens,
+    isPasswordInHistory,
     purgeExpiredRegistrationTokens,
     recordFailedLoginAttempt,
     recordSuccessfulLogin,
     revokeAllUserSessions,
+    revokeOtherUserSessions,
     selectUserAuthData,
     selectUserByEmail,
     selectUserById,
     selectUserIdByAPIKey,
+    selectUserPasswordLastChanged,
     softDeleteUserById,
     updateUserAPIKey,
+    updateUserPassword,
     UserEmailRow,
     UserProfileRow,
     verifyDummyPassword,
@@ -89,6 +94,7 @@ export interface AuthUserResult {
     error?: string;
     statusCode?: number;
     retryAfterSeconds?: number;
+    passwordExpired?: boolean;
 }
 
 export interface CompleteRegistrationInput {
@@ -252,6 +258,7 @@ async function completeRegistration(input: CompleteRegistrationInput): Promise<C
     validateAcceptedTerms(input.acceptedTerms);
     validateUsername(input.username);
     validatePassword(input.password);
+    await assertPasswordNotCompromised(input.password);
 
     const tokenHash = hashTokenSha256(input.token.trim());
     const result = await consumeRegistrationTokenAndInsertUser(tokenHash, input.username, input.password);
@@ -320,6 +327,17 @@ async function authUser(username: string, password: string): Promise<AuthUserRes
             statusCode: 403
         };
     }
+    const maxAgeDays = getPasswordPolicy().maxAgeDays;
+    if (maxAgeDays > 0 && user.password_last_changed != null) {
+        const lastChangedMs = new Date(user.password_last_changed).getTime();
+        if (Number.isFinite(lastChangedMs) && Date.now() - lastChangedMs >= maxAgeDays * 24 * 60 * 60 * 1000) {
+            return {
+                error: `Twoje hasło wygasło (minęło ponad ${maxAgeDays} dni). Użyj opcji „Nie pamiętasz loginu lub hasła?”, aby ustawić nowe hasło.`,
+                statusCode: 403,
+                passwordExpired: true
+            };
+        }
+    }
     await recordSuccessfulLogin(user.user_id);
     await Promise.resolve(invalidateUserPasswordResetTokens(user.user_id)).catch(err => {
         console.error(
@@ -387,6 +405,63 @@ async function revokeUserAPIKey(userId: string): Promise<{ success?: boolean; er
     return clearUserAPIKey(userId);
 }
 
+async function changeUserPassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+    keepSessionId?: string
+): Promise<{ success?: boolean; error?: string; statusCode?: number }> {
+    if (typeof currentPassword !== 'string' || currentPassword.length === 0) {
+        return { error: 'Podaj obecne hasło.', statusCode: 400 };
+    }
+    validatePassword(newPassword);
+
+    const currentValid = await verifyUserPassword(userId, currentPassword);
+    if (!currentValid) {
+        return { error: 'Obecne hasło jest nieprawidłowe.', statusCode: 401 };
+    }
+
+    const policy = getPasswordPolicy();
+    if (policy.minAgeHours > 0) {
+        const lastChanged = await selectUserPasswordLastChanged(userId);
+        if (lastChanged != null) {
+            const elapsedMs = Date.now() - new Date(lastChanged).getTime();
+            const minAgeMs = policy.minAgeHours * 60 * 60 * 1000;
+            if (Number.isFinite(elapsedMs) && elapsedMs < minAgeMs) {
+                const remainingHours = Math.max(1, Math.ceil((minAgeMs - elapsedMs) / (60 * 60 * 1000)));
+                return {
+                    error: `Hasło można zmieniać nie częściej niż co ${policy.minAgeHours} godz. Spróbuj ponownie za ok. ${remainingHours} godz.`,
+                    statusCode: 429
+                };
+            }
+        }
+    }
+
+    await assertPasswordNotCompromised(newPassword);
+
+    if (policy.historyCount > 0) {
+        const reused = await isPasswordInHistory(userId, newPassword, policy.historyCount);
+        if (reused) {
+            return {
+                error: `Nowe hasło nie może być takie samo jak żadne z ostatnich ${policy.historyCount} używanych haseł.`,
+                statusCode: 400
+            };
+        }
+    }
+
+    await updateUserPassword(userId, newPassword, policy.historyCount);
+    await revokeOtherUserSessions(userId, keepSessionId);
+    await Promise.resolve(invalidateUserPasswordResetTokens(userId)).catch(err => {
+        console.error(
+            'Error invalidating reset tokens after password change:',
+            err?.code || 'UNKNOWN',
+            err?.message || 'Unexpected error'
+        );
+    });
+
+    return { success: true };
+}
+
 export {
     MAX_FAILED_LOGIN_ATTEMPTS,
     ACCOUNT_LOCKOUT_MINUTES,
@@ -405,6 +480,7 @@ export {
     getNewUserAPIKey,
     revokeUserAPIKey,
     revokeUserSessions,
+    changeUserPassword,
     verifyUserPassword,
     authAPIUser,
     logout,
