@@ -24,6 +24,7 @@ FILES=(
     "04_geometries_and_buildings.sql"
     "05_history_and_verification.sql"
     "06_audit_and_system.sql"
+    "07_triggers_and_admin.sql"
 )
 
 echo "=== Inicjalizacja schematu Colouring Poland w bazie: ${PGDATABASE} ==="

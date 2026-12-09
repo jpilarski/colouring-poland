@@ -4,7 +4,9 @@ import { promisify } from 'util';
 import { Session, SessionData } from 'express-session';
 import {
     insertUser,
-    activateUserByToken,
+    insertRegistrationToken,
+    deleteRegistrationTokenByHash,
+    activateUserByRegistrationToken,
     deleteUnactivatedUserById,
     selectUserAuthData,
     verifyDummyPassword,
@@ -95,8 +97,7 @@ async function createUser(user: any, siteOrigin: string): Promise<CreateUserResu
         user.username,
         normalizedEmail,
         user.password,
-        activationTokenHash,
-        ACTIVATION_TOKEN_EXPIRY_HOURS
+        false
     );
 
     if (inserted.error || !inserted.user_id) {
@@ -107,9 +108,11 @@ async function createUser(user: any, siteOrigin: string): Promise<CreateUserResu
     }
 
     try {
+        await insertRegistrationToken(normalizedEmail, activationTokenHash, ACTIVATION_TOKEN_EXPIRY_HOURS);
         await transporter.sendMail(getActivationEmail(normalizedEmail, rawActivationToken, siteOrigin));
     } catch (err: any) {
         console.error('Error sending activation email:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
+        await deleteRegistrationTokenByHash(activationTokenHash).catch(() => undefined);
         await deleteUnactivatedUserById(inserted.user_id).catch(cleanupErr => {
             console.error(
                 'Error rolling back unactivated user:',
@@ -136,7 +139,7 @@ async function activateUser(rawToken: string): Promise<{ success?: boolean; user
     }
 
     const tokenHash = hashTokenSha256(rawToken.trim());
-    const userId = await activateUserByToken(tokenHash);
+    const userId = await activateUserByRegistrationToken(tokenHash);
     if (!userId) {
         return { error: INVALID_ACTIVATION_TOKEN_ERROR };
     }

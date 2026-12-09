@@ -95,25 +95,25 @@ CREATE TABLE buildings (
     CONSTRAINT chk_buildings_wysokosc_npm
         CHECK (lokalizacja_wysokosc_npm IS NULL OR lokalizacja_wysokosc_npm BETWEEN -100 AND 3000),
     CONSTRAINT chk_buildings_funkcja_szczegolowa
-        CHECK (uzytkowanie_funkcja_szczegolowa IS NULL OR uzytkowanie_funkcja_szczegolowa BETWEEN 0 AND 99999),
+        CHECK (uzytkowanie_funkcja_szczegolowa IS NULL OR uzytkowanie_funkcja_szczegolowa BETWEEN 0 AND 10000),
     CONSTRAINT chk_buildings_kat_srodkowy
         CHECK (typologia_kat_srodkowy IS NULL OR typologia_kat_srodkowy BETWEEN 0 AND 90),
     CONSTRAINT chk_buildings_aktywny_parter
         CHECK (typologia_aktywny_parter IS NULL OR typologia_aktywny_parter BETWEEN 1 AND 5),
     CONSTRAINT chk_buildings_ilosc_kondygnacji
-        CHECK (typologia_ilosc_kondygnacji IS NULL OR typologia_ilosc_kondygnacji BETWEEN 0 AND 99999),
+        CHECK (typologia_ilosc_kondygnacji IS NULL OR typologia_ilosc_kondygnacji BETWEEN 1 AND 200),
     CONSTRAINT chk_buildings_powierzchnia_parteru
-        CHECK (typologia_powierzchnia_parteru IS NULL OR typologia_powierzchnia_parteru BETWEEN 0 AND 99999),
+        CHECK (typologia_powierzchnia_parteru IS NULL OR typologia_powierzchnia_parteru BETWEEN 0 AND 500000),
     CONSTRAINT chk_buildings_wysokosc_maksymalna
-        CHECK (typologia_wysokosc_maksymalna IS NULL OR typologia_wysokosc_maksymalna BETWEEN 0 AND 99999),
+        CHECK (typologia_wysokosc_maksymalna IS NULL OR typologia_wysokosc_maksymalna BETWEEN 0 AND 1000),
     CONSTRAINT chk_buildings_zwartosc_zabudowy
-        CHECK (typologia_zwartosc_zabudowy IS NULL OR typologia_zwartosc_zabudowy BETWEEN 0 AND 99999),
+        CHECK (typologia_zwartosc_zabudowy IS NULL OR typologia_zwartosc_zabudowy BETWEEN 0 AND 10000),
     CONSTRAINT chk_buildings_nachylenie_dachu
         CHECK (konstrukcja_detal_forma_nachylenie_dachu IS NULL OR konstrukcja_detal_forma_nachylenie_dachu BETWEEN 0 AND 90),
     CONSTRAINT chk_buildings_kolor_dachu_rgb
         CHECK (konstrukcja_detal_forma_kolor_dachu_rgb IS NULL OR konstrukcja_detal_forma_kolor_dachu_rgb ~ '^#[0-9A-Fa-f]{6}$'),
     CONSTRAINT chk_buildings_komunikacja_odleglosc
-        CHECK (zrownowazona_adaptacyjnosc_komunikacja_publiczna_odleglosc IS NULL OR zrownowazona_adaptacyjnosc_komunikacja_publiczna_odleglosc BETWEEN 0 AND 99999),
+        CHECK (zrownowazona_adaptacyjnosc_komunikacja_publiczna_odleglosc IS NULL OR zrownowazona_adaptacyjnosc_komunikacja_publiczna_odleglosc BETWEEN 0 AND 100000),
     CONSTRAINT chk_buildings_spoleczenstwo_bezpieczenstwo
         CHECK (spoleczenstwo_bezpieczenstwo IS NULL OR spoleczenstwo_bezpieczenstwo BETWEEN 1 AND 5),
     CONSTRAINT chk_buildings_spoleczenstwo_identyfikacja

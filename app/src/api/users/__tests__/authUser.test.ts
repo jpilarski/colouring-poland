@@ -9,7 +9,9 @@ import * as userDataAccess from '../../dataAccess/user';
 
 jest.mock('../../dataAccess/user', () => ({
     insertUser: jest.fn(),
-    activateUserByToken: jest.fn(),
+    insertRegistrationToken: jest.fn(),
+    deleteRegistrationTokenByHash: jest.fn(),
+    activateUserByRegistrationToken: jest.fn(),
     deleteUnactivatedUserById: jest.fn(),
     selectUserAuthData: jest.fn(),
     verifyDummyPassword: jest.fn(),

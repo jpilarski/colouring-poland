@@ -11,7 +11,9 @@ import userController from '../userController';
 
 jest.mock('../../dataAccess/user', () => ({
     insertUser: jest.fn(),
-    activateUserByToken: jest.fn(),
+    insertRegistrationToken: jest.fn(),
+    deleteRegistrationTokenByHash: jest.fn(),
+    activateUserByRegistrationToken: jest.fn(),
     deleteUnactivatedUserById: jest.fn(),
     selectUserAuthData: jest.fn(),
     verifyDummyPassword: jest.fn(),
@@ -99,6 +101,7 @@ describe('User Registration Domain Whitelist & Email Activation', () => {
 
     it('normalizes email, stores SHA-256 activation hash, and emails raw activation link', async () => {
         mockedDA.insertUser.mockResolvedValue({ user_id: '00000000-0000-4000-8000-000000000010' });
+        mockedDA.insertRegistrationToken.mockResolvedValue(undefined);
         mockedSendMail.mockResolvedValue({ messageId: 'msg-1' });
 
         const res = await createUser(
@@ -115,10 +118,15 @@ describe('User Registration Domain Whitelist & Email Activation', () => {
         expect(res.user_id).toBe('00000000-0000-4000-8000-000000000010');
 
         expect(mockedDA.insertUser).toHaveBeenCalledTimes(1);
-        const [username, normalizedEmail, password, storedHash, expiryHours] = mockedDA.insertUser.mock.calls[0];
+        const [username, normalizedEmail, password, isActive] = mockedDA.insertUser.mock.calls[0];
         expect(username).toBe('test_user');
         expect(normalizedEmail).toBe('test.user@student.example.edu');
         expect(password).toBe('ExamplePass2026!');
+        expect(isActive).toBe(false);
+
+        expect(mockedDA.insertRegistrationToken).toHaveBeenCalledTimes(1);
+        const [tokenEmail, storedHash, expiryHours] = mockedDA.insertRegistrationToken.mock.calls[0];
+        expect(tokenEmail).toBe('test.user@student.example.edu');
         expect(storedHash).toMatch(/^[0-9a-f]{64}$/);
         expect(expiryHours).toBe(ACTIVATION_TOKEN_EXPIRY_HOURS);
 
@@ -135,6 +143,8 @@ describe('User Registration Domain Whitelist & Email Activation', () => {
 
     it('rolls back unactivated user when SMTP sending fails', async () => {
         mockedDA.insertUser.mockResolvedValue({ user_id: '00000000-0000-4000-8000-000000000011' });
+        mockedDA.insertRegistrationToken.mockResolvedValue(undefined);
+        mockedDA.deleteRegistrationTokenByHash.mockResolvedValue(undefined);
         mockedSendMail.mockRejectedValue(new Error('SMTP connection refused'));
         mockedDA.deleteUnactivatedUserById.mockResolvedValue(undefined);
 
@@ -149,24 +159,25 @@ describe('User Registration Domain Whitelist & Email Activation', () => {
 
         expect(res.user_id).toBeUndefined();
         expect(res.error).toContain('Nie udało się wysłać wiadomości aktywacyjnej');
+        expect(mockedDA.deleteRegistrationTokenByHash).toHaveBeenCalledTimes(1);
         expect(mockedDA.deleteUnactivatedUserById).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000011');
     });
 
     it('hashes raw activation token and activates user', async () => {
         const rawToken = 'b'.repeat(64);
-        mockedDA.activateUserByToken.mockResolvedValue('00000000-0000-4000-8000-000000000012');
+        mockedDA.activateUserByRegistrationToken.mockResolvedValue('00000000-0000-4000-8000-000000000012');
 
         const res = await activateUser(`  ${rawToken}  `);
 
-        expect(mockedDA.activateUserByToken).toHaveBeenCalledWith(hashTokenSha256(rawToken));
+        expect(mockedDA.activateUserByRegistrationToken).toHaveBeenCalledWith(hashTokenSha256(rawToken));
         expect(res).toEqual({ success: true, user_id: '00000000-0000-4000-8000-000000000012' });
     });
 
     it('rejects empty or unknown activation token', async () => {
         expect(await activateUser('')).toEqual({ error: INVALID_ACTIVATION_TOKEN_ERROR });
-        expect(mockedDA.activateUserByToken).not.toHaveBeenCalled();
+        expect(mockedDA.activateUserByRegistrationToken).not.toHaveBeenCalled();
 
-        mockedDA.activateUserByToken.mockResolvedValue(undefined);
+        mockedDA.activateUserByRegistrationToken.mockResolvedValue(undefined);
         expect(await activateUser('c'.repeat(64))).toEqual({ error: INVALID_ACTIVATION_TOKEN_ERROR });
     });
 
@@ -201,6 +212,7 @@ describe('User Registration Domain Whitelist & Email Activation', () => {
 
     it('userController.createUser requires email confirmation and does not create session when activation is required', async () => {
         mockedDA.insertUser.mockResolvedValue({ user_id: '00000000-0000-4000-8000-000000000013' });
+        mockedDA.insertRegistrationToken.mockResolvedValue(undefined);
         mockedSendMail.mockResolvedValue({ messageId: 'msg-2' });
 
         const req: any = {
@@ -233,7 +245,7 @@ describe('User Registration Domain Whitelist & Email Activation', () => {
 
     it('userController.activateUser redirects browser requests and returns JSON for API clients', async () => {
         const rawToken = 'd'.repeat(64);
-        mockedDA.activateUserByToken.mockResolvedValueOnce('00000000-0000-4000-8000-000000000014');
+        mockedDA.activateUserByRegistrationToken.mockResolvedValueOnce('00000000-0000-4000-8000-000000000014');
 
         const browserReq: any = {
             query: { token: rawToken },
@@ -250,7 +262,7 @@ describe('User Registration Domain Whitelist & Email Activation', () => {
         await flushAsync();
         expect(browserRes.redirect).toHaveBeenCalledWith('/login.html?activated=1');
 
-        mockedDA.activateUserByToken.mockResolvedValueOnce(undefined);
+        mockedDA.activateUserByRegistrationToken.mockResolvedValueOnce(undefined);
         const jsonReq: any = {
             query: { token: 'invalid', format: 'json' },
             accepts: jest.fn().mockReturnValue('json')

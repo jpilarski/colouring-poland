@@ -34,7 +34,7 @@ describe('Building Update Validation (validateUpdate)', () => {
         });
     });
 
-    describe('Numeric bounds (0..99999, angles 0..90, scales 1..5)', () => {
+    describe('Numeric bounds (domain-specific caps, angles 0..90, scales 1..5)', () => {
         it('accepts valid integer and decimal values within bounds as well as null', () => {
             expect(() => validateChangeSet({
                 uzytkowanie_funkcja_szczegolowa: 1110,
@@ -57,13 +57,16 @@ describe('Building Update Validation (validateUpdate)', () => {
             })).not.toThrow();
         });
 
-        it('rejects numeric values exceeding 99999 (e.g. 11-digit numbers) and negative values', () => {
-            expect(() => validateFieldChange('uzytkowanie_funkcja_szczegolowa', 100000)).toThrow(FieldTypeError);
+        it('rejects numeric values outside domain bounds (including 0 storeys and 11-digit numbers)', () => {
+            expect(() => validateFieldChange('uzytkowanie_funkcja_szczegolowa', 10001)).toThrow(FieldTypeError);
             expect(() => validateFieldChange('uzytkowanie_funkcja_szczegolowa', 90010112345)).toThrow(FieldTypeError);
-            expect(() => validateFieldChange('typologia_ilosc_kondygnacji', -1)).toThrow(FieldTypeError);
-            expect(() => validateFieldChange('typologia_powierzchnia_parteru', 100000)).toThrow(FieldTypeError);
+            expect(() => validateFieldChange('typologia_ilosc_kondygnacji', 0)).toThrow(FieldTypeError);
+            expect(() => validateFieldChange('typologia_ilosc_kondygnacji', 201)).toThrow(FieldTypeError);
+            expect(() => validateFieldChange('typologia_powierzchnia_parteru', 500001)).toThrow(FieldTypeError);
             expect(() => validateFieldChange('typologia_wysokosc_maksymalna', -0.5)).toThrow(FieldTypeError);
-            expect(() => validateFieldChange('zrownowazona_adaptacyjnosc_komunikacja_publiczna_odleglosc', 999999)).toThrow(FieldTypeError);
+            expect(() => validateFieldChange('typologia_wysokosc_maksymalna', 1001)).toThrow(FieldTypeError);
+            expect(() => validateFieldChange('typologia_zwartosc_zabudowy', 10001)).toThrow(FieldTypeError);
+            expect(() => validateFieldChange('zrownowazona_adaptacyjnosc_komunikacja_publiczna_odleglosc', 100001)).toThrow(FieldTypeError);
         });
 
         it('rejects fractional values for integer columns', () => {

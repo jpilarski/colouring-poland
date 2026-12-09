@@ -38,8 +38,7 @@ export async function insertUser(
     username: string,
     email: string,
     pass: string,
-    activationTokenHash: string,
-    activationExpiresInHours: number = 48
+    isActive: boolean = true
 ): Promise<{ user_id?: string; error?: string; conflict?: boolean }> {
     try {
         return await db.one<{ user_id: string }>(
@@ -48,21 +47,17 @@ export async function insertUser(
                 username,
                 email,
                 pass,
-                is_active,
-                activation_token,
-                activation_expires_on
+                is_active
             )
             VALUES (
                 gen_random_uuid(),
                 $1,
                 lower(trim($2)),
                 crypt($3, gen_salt('bf', 10)),
-                false,
-                $4,
-                now() + make_interval(hours => $5)
+                $4
             )
             RETURNING user_id`,
-            [username, email, pass, activationTokenHash, activationExpiresInHours]
+            [username, email, pass, isActive]
         );
     } catch (error: any) {
         console.error('Error in insertUser:', error?.code || 'UNKNOWN', error?.message || 'Unexpected error');
@@ -81,25 +76,153 @@ export async function insertUser(
     }
 }
 
-export async function activateUserByToken(tokenHash: string): Promise<string | undefined> {
+export async function insertRegistrationToken(
+    email: string,
+    tokenHash: string,
+    expiresInHours: number = 2
+): Promise<void> {
+    await db.none(
+        `INSERT INTO registration_tokens (token_hash, email, expires_on)
+        VALUES ($1, lower(trim($2)), now() + make_interval(hours => $3))`,
+        [tokenHash, email, expiresInHours]
+    );
+}
+
+export async function countRecentRegistrationTokensByEmail(
+    email: string,
+    withinSeconds: number
+): Promise<number> {
+    const row = await db.one<{ count: string }>(
+        `SELECT count(*)::text AS count
+        FROM registration_tokens
+        WHERE lower(email) = lower(trim($1))
+          AND created_at > now() - make_interval(secs => $2)`,
+        [email, withinSeconds]
+    );
+    return Number(row.count);
+}
+
+export async function verifyRegistrationToken(
+    tokenHash: string
+): Promise<{ email: string } | undefined> {
+    const row = await db.oneOrNone<{ email: string }>(
+        `SELECT email
+        FROM registration_tokens
+        WHERE token_hash = $1
+          AND NOT used
+          AND expires_on > now()`,
+        [tokenHash]
+    );
+    return row ?? undefined;
+}
+
+export async function deleteRegistrationTokenByHash(tokenHash: string): Promise<void> {
+    await db.none(
+        `DELETE FROM registration_tokens WHERE token_hash = $1`,
+        [tokenHash]
+    );
+}
+
+export async function activateUserByRegistrationToken(tokenHash: string): Promise<string | undefined> {
     try {
-        const row = await db.oneOrNone<{ user_id: string }>(
-            `UPDATE users
-            SET
-                is_active = true,
-                activation_token = NULL,
-                activation_expires_on = NULL
-            WHERE activation_token = $1
-              AND activation_expires_on > now()
-              AND NOT is_active
-              AND NOT is_deleted
-            RETURNING user_id`,
-            [tokenHash]
-        );
-        return row?.user_id;
+        return await db.tx(async t => {
+            const tokenRow = await t.oneOrNone<{ email: string }>(
+                `UPDATE registration_tokens
+                SET used = true
+                WHERE token_hash = $1
+                  AND NOT used
+                  AND expires_on > now()
+                RETURNING email`,
+                [tokenHash]
+            );
+            if (!tokenRow) {
+                return undefined;
+            }
+            const userRow = await t.oneOrNone<{ user_id: string }>(
+                `UPDATE users
+                SET is_active = true
+                WHERE lower(email) = lower($1)
+                  AND NOT is_active
+                  AND NOT is_deleted
+                  AND NOT is_blocked
+                RETURNING user_id`,
+                [tokenRow.email]
+            );
+            if (!userRow) {
+                throw new Error('NO_INACTIVE_USER_FOR_TOKEN');
+            }
+            return userRow.user_id;
+        });
     } catch (error: any) {
-        console.error('Error in activateUserByToken:', error?.code || 'UNKNOWN', error?.message || 'Unexpected error');
+        if (error?.message === 'NO_INACTIVE_USER_FOR_TOKEN') {
+            return undefined;
+        }
+        console.error(
+            'Error in activateUserByRegistrationToken:',
+            error?.code || 'UNKNOWN',
+            error?.message || 'Unexpected error'
+        );
         return undefined;
+    }
+}
+
+export async function consumeRegistrationTokenAndInsertUser(
+    tokenHash: string,
+    username: string,
+    pass: string
+): Promise<{ user_id?: string; error?: string; conflict?: boolean; invalidToken?: boolean }> {
+    try {
+        return await db.tx(async t => {
+            const tokenRow = await t.oneOrNone<{ email: string }>(
+                `UPDATE registration_tokens
+                SET used = true
+                WHERE token_hash = $1
+                  AND NOT used
+                  AND expires_on > now()
+                RETURNING email`,
+                [tokenHash]
+            );
+            if (!tokenRow) {
+                return { error: 'Invalid or expired registration token', invalidToken: true };
+            }
+            const userRow = await t.one<{ user_id: string }>(
+                `INSERT INTO users (
+                    user_id,
+                    username,
+                    email,
+                    pass,
+                    is_active
+                )
+                VALUES (
+                    gen_random_uuid(),
+                    $1,
+                    lower(trim($2)),
+                    crypt($3, gen_salt('bf', 10)),
+                    true
+                )
+                RETURNING user_id`,
+                [username, tokenRow.email, pass]
+            );
+            return { user_id: userRow.user_id };
+        });
+    } catch (error: any) {
+        console.error(
+            'Error in consumeRegistrationTokenAndInsertUser:',
+            error?.code || 'UNKNOWN',
+            error?.message || 'Unexpected error'
+        );
+        const isUniqueViolation = error?.code === '23505' || Boolean(error?.detail?.includes('already exists'));
+        if (isUniqueViolation) {
+            const constraint: string = error?.constraint || '';
+            const detail: string = error?.detail || '';
+            if (constraint.includes('username') || detail.includes('username')) {
+                return { error: 'Username already registered', conflict: true };
+            }
+            if (constraint.includes('email') || detail.includes('email')) {
+                return { error: 'Email already registered', conflict: true };
+            }
+        }
+        return { error: 'Database error' };
     }
 }
 
@@ -247,8 +370,10 @@ export async function softDeleteUserById(id: string): Promise<{ success?: boolea
                     pass = null,
                     api_key = null,
                     is_active = false,
-                    activation_token = null,
-                    activation_expires_on = null,
+                    is_blocked = false,
+                    blocked_on = null,
+                    blocked_reason = null,
+                    last_login_at = null,
                     failed_login_attempts = 0,
                     lockout_until = null,
                     username = concat('deleted_', cast(user_id as char(13))),
