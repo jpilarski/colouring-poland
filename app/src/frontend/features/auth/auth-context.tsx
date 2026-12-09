@@ -136,19 +136,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
         setIsLoading(true);
 
         try {
-            const res = await authApi.signup(data);
+            const res = await authApi.requestRegistrationEmail(data);
 
             if (res.error) {
                 setIsLoading(false);
                 cb(res.error);
-            } else if (res.requires_activation) {
+            } else {
                 setIsLoading(false);
                 onPendingActivation(
                     res.message ||
-                    'Konto zostało utworzone. Wysłaliśmy link aktywacyjny na podany adres e-mail.'
+                    'Jeśli podany adres e-mail może zostać użyty do rejestracji, wysłaliśmy na niego wiadomość z dalszymi instrukcjami.'
                 );
-            } else {
-                setIsAuthenticated(true);
             }
         } catch (err: any) {
             setIsLoading(false);

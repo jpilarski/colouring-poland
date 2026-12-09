@@ -124,6 +124,28 @@ export async function deleteRegistrationTokenByHash(tokenHash: string): Promise<
     );
 }
 
+export async function purgeExpiredRegistrationTokens(retentionHours: number = 24): Promise<number> {
+    const result = await db.result(
+        `DELETE FROM registration_tokens
+        WHERE used = true OR expires_on < now() - make_interval(hours => $1)`,
+        [retentionHours]
+    );
+    return result.rowCount;
+}
+
+export async function existsNonDeletedUserByEmail(email: string): Promise<boolean> {
+    const row = await db.one<{ exists: boolean }>(
+        `SELECT EXISTS (
+            SELECT 1
+            FROM users
+            WHERE lower(email) = lower(trim($1))
+              AND NOT is_deleted
+        ) AS exists`,
+        [email]
+    );
+    return Boolean(row.exists);
+}
+
 export async function activateUserByRegistrationToken(tokenHash: string): Promise<string | undefined> {
     try {
         return await db.tx(async t => {

@@ -104,6 +104,10 @@ function renderHTML(context, data, req, res) {
             ? `<meta property="og:image"              content="${siteOrigin}/images/logo-cl-square.png" />`
             : '';
 
+        if (req.path === '/complete-signup.html' || req.path === '/password-reset.html') {
+            res.setHeader('Referrer-Policy', 'no-referrer');
+            res.setHeader('Cache-Control', 'no-store');
+        }
         res.status(context.status).send(
             `<!doctype html>
     <html lang="pl">

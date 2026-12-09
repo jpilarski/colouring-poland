@@ -1,6 +1,7 @@
 import {
     getAllowedEmailDomains,
     normalizeEmail,
+    validateAcceptedTerms,
     validateEmail,
     validatePassword,
     validateUsername,
@@ -59,6 +60,27 @@ describe('User Domain Validation', () => {
         it('should fail if username contains forbidden characters', () => {
             expect(() => validateUsername('user-name')).toThrow(ValidationError);
             expect(() => validateUsername('user@name')).toThrow(ValidationError);
+        });
+
+        it('should fail if username is reserved or uses deleted_ prefix', () => {
+            expect(() => validateUsername('admin')).toThrow(ValidationError);
+            expect(() => validateUsername('ADMIN')).toThrow(ValidationError);
+            expect(() => validateUsername('administrator')).toThrow(ValidationError);
+            expect(() => validateUsername('root')).toThrow(ValidationError);
+            expect(() => validateUsername('system')).toThrow(ValidationError);
+            expect(() => validateUsername('moderator')).toThrow(ValidationError);
+            expect(() => validateUsername('support')).toThrow(ValidationError);
+            expect(() => validateUsername('deleted_12345')).toThrow(ValidationError);
+            expect(() => validateUsername('DELETED_user')).toThrow(ValidationError);
+        });
+    });
+
+    describe('validateAcceptedTerms', () => {
+        it('accepts strictly boolean true and rejects anything else', () => {
+            expect(() => validateAcceptedTerms(true)).not.toThrow();
+            expect(() => validateAcceptedTerms(false)).toThrow(ValidationError);
+            expect(() => validateAcceptedTerms('true')).toThrow(ValidationError);
+            expect(() => validateAcceptedTerms(undefined)).toThrow(ValidationError);
         });
     });
 

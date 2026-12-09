@@ -10,10 +10,11 @@ jest.mock('../../users/services/userService', () => ({
     logout: jest.fn(),
     deleteUser: jest.fn(),
     verifyUserPassword: jest.fn(),
-    clearUserAPIKey: jest.fn(),
-    logoutAllSessions: jest.fn(),
-    createUser: jest.fn(),
-    activateUser: jest.fn(),
+    revokeUserAPIKey: jest.fn(),
+    revokeUserSessions: jest.fn(),
+    requestRegistrationEmail: jest.fn(),
+    verifyRegistrationLinkToken: jest.fn(),
+    completeRegistration: jest.fn(),
     getUserById: jest.fn()
 }));
 

@@ -6,18 +6,25 @@ export interface UserLoginPayload {
     password: string;
 }
 
-export interface UserSignupPayload {
-    username: string;
+export interface RegistrationEmailPayload {
     email: string;
     confirmEmail: string;
+}
+
+export interface CompleteRegistrationPayload {
+    token: string;
+    username: string;
     password: string;
+    acceptedTerms: boolean;
 }
 
 export type UserLoginData = UserLoginPayload;
-export type UserSignupData = UserSignupPayload;
+export type UserSignupPayload = RegistrationEmailPayload;
+export type UserSignupData = RegistrationEmailPayload;
 
 export interface AuthApiResponse {
     success?: boolean;
+    valid?: boolean;
     requires_activation?: boolean;
     message?: string;
     error?: string;
@@ -39,12 +46,21 @@ export const authApi = {
     logoutAll: (): Promise<AuthApiResponse> =>
         apiPost<AuthApiResponse>('/api/users/me/logout-all'),
 
-    signup: (payload: UserSignupPayload): Promise<AuthApiResponse> =>
-        apiPost<AuthApiResponse>('/api/users', {
-            username: payload.username,
+    requestRegistrationEmail: (payload: RegistrationEmailPayload): Promise<AuthApiResponse> =>
+        apiPost<AuthApiResponse>('/api/users/register-email', {
             email: payload.email,
-            confirm_email: payload.confirmEmail,
-            password: payload.password
+            confirm_email: payload.confirmEmail
+        }),
+
+    verifyRegistrationToken: (token: string): Promise<AuthApiResponse> =>
+        apiPost<AuthApiResponse>('/api/users/verify-registration-token', { token }),
+
+    completeRegistration: (payload: CompleteRegistrationPayload): Promise<AuthApiResponse> =>
+        apiPost<AuthApiResponse>('/api/users/complete-registration', {
+            token: payload.token,
+            username: payload.username,
+            password: payload.password,
+            accepted_terms: payload.acceptedTerms
         }),
 
     getMe: (): Promise<User & { error?: string }> =>

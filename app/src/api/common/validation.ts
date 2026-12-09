@@ -2,15 +2,17 @@
  * User & Account Domain Validation
  *
  * Validates account domain rules:
- * - username format and length (4-30 alphanumeric/underscore chars)
+ * - username format, length (4-30 alphanumeric/underscore chars), and reserved names
  * - email normalization, format, length, and allowed domain whitelist from ALLOWED_EMAIL_DOMAINS
  * - password complexity (min. 10 chars, upper/lower case, digit, special char)
+ * - explicit terms acceptance
  */
 import { getPasswordPolicy } from '../config/runtimeConfig';
 import { ValidationError } from '../errors';
 
 const EMAIL_FORMAT_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const MAX_EMAIL_LENGTH = 254;
+const RESERVED_USERNAMES = ['admin', 'administrator', 'root', 'system', 'moderator', 'support'] as const;
 
 function getAllowedEmailDomains(): string[] {
     const envDomains = process.env.ALLOWED_EMAIL_DOMAINS;
@@ -60,6 +62,14 @@ function validateEmail(email: unknown): string {
     return normalized;
 }
 
+function isReservedUsername(username: string): boolean {
+    const lower = username.toLowerCase();
+    return (
+        (RESERVED_USERNAMES as readonly string[]).includes(lower) ||
+        lower.startsWith('deleted_')
+    );
+}
+
 function validateUsername(username: unknown): void {
     if (typeof username !== 'string' || username.length === 0) {
         throw new ValidationError('Username is required');
@@ -72,6 +82,15 @@ function validateUsername(username: unknown): void {
     }
     if (username.length > 30) {
         throw new ValidationError('Username must be at most 30 characters long');
+    }
+    if (isReservedUsername(username)) {
+        throw new ValidationError('Ta nazwa użytkownika jest zarezerwowana. Wybierz inny pseudonim.');
+    }
+}
+
+function validateAcceptedTerms(acceptedTerms: unknown): void {
+    if (acceptedTerms !== true) {
+        throw new ValidationError('Musisz zaakceptować regulamin i politykę prywatności.');
     }
 }
 
@@ -108,9 +127,12 @@ function validatePassword(password: unknown): void {
 
 export {
     ValidationError,
+    RESERVED_USERNAMES,
+    isReservedUsername,
     getAllowedEmailDomains,
     normalizeEmail,
     validateEmail,
     validateUsername,
+    validateAcceptedTerms,
     validatePassword
 };

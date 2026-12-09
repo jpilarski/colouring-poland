@@ -28,7 +28,8 @@ import {
     PasswordPolicyProvider,
     PublicPasswordPolicy,
     PasswordReset,
-    SignUp
+    SignUp,
+    CompleteSignUp
 } from './features/auth';
 
 
@@ -67,6 +68,7 @@ export const App: React.FC<AppProps> = props => {
                     <AuthRoute exact path="/forgotten-password.html" component={ForgottenPassword} />
                     <AuthRoute exact path="/password-reset.html" component={PasswordReset} />
                     <AuthRoute exact path="/sign-up.html" component={SignUp} />
+                    <AuthRoute exact path="/complete-signup.html" component={CompleteSignUp} />
                     <PrivateRoute exact path="/my-account.html" component={MyAccountPage} />
                     <Route exact path="/privacy-policy.html" component={PrivacyPolicyPage} />
                     <Route exact path="/ordnance-survey-licence.html" component={OrdnanceSurveyLicencePage} />

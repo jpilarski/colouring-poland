@@ -27,8 +27,9 @@ jest.mock('../../users/services/userService', () => ({
     authUser: jest.fn(),
     getNewUserAPIKey: jest.fn(),
     logout: jest.fn(),
-    createUser: jest.fn(),
-    activateUser: jest.fn(),
+    requestRegistrationEmail: jest.fn(),
+    verifyRegistrationLinkToken: jest.fn(),
+    completeRegistration: jest.fn(),
     getUserById: jest.fn(),
     deleteUser: jest.fn(),
     authAPIUser: jest.fn()
@@ -277,37 +278,37 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
         });
     });
 
-    describe('userController.createUser & resetPassword HTTP status codes', () => {
-        it('returns 409 on duplicate registration and 503 on SMTP delivery failure', async () => {
-            mockedUserService.createUser.mockResolvedValueOnce({
-                error: 'Email already registered',
+    describe('userController.completeRegistration & resetPassword HTTP status codes', () => {
+        it('returns 409 on username conflict and 400 on invalid registration token', async () => {
+            mockedUserService.completeRegistration.mockResolvedValueOnce({
+                error: 'Username already registered',
                 statusCode: 409
             });
             const req: any = {
                 session: {},
                 body: {
+                    token: 'a'.repeat(64),
                     username: 'test_user',
-                    email: 'user@example.org',
-                    confirm_email: 'user@example.org',
-                    password: 'ExamplePass2026!'
+                    password: 'ExamplePass2026!',
+                    accepted_terms: true
                 }
             };
             const dupRes = createMockRes();
-            userController.createUser(req, dupRes, jest.fn());
+            userController.completeRegistration(req, dupRes, jest.fn());
             await flushAsync();
             expect(dupRes.statusCode).toBe(409);
             expect(dupRes.headers['cache-control']).toBe('no-store');
-            expect(dupRes.body).toEqual({ error: 'Email already registered' });
+            expect(dupRes.body).toEqual({ error: 'Username already registered' });
 
-            mockedUserService.createUser.mockResolvedValueOnce({
-                error: 'SMTP unavailable',
-                statusCode: 503
+            mockedUserService.completeRegistration.mockResolvedValueOnce({
+                error: 'Link rejestracyjny jest nieprawidłowy lub wygasł.',
+                statusCode: 400
             });
-            const smtpRes = createMockRes();
-            userController.createUser(req, smtpRes, jest.fn());
+            const badTokenRes = createMockRes();
+            userController.completeRegistration(req, badTokenRes, jest.fn());
             await flushAsync();
-            expect(smtpRes.statusCode).toBe(503);
-            expect(smtpRes.body).toEqual({ error: 'SMTP unavailable' });
+            expect(badTokenRes.statusCode).toBe(400);
+            expect(badTokenRes.body).toEqual({ error: 'Link rejestracyjny jest nieprawidłowy lub wygasł.' });
         });
 
         it('returns 400 for invalid stage-2 resetPassword requests and 202 for stage-1', async () => {

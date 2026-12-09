@@ -19,6 +19,7 @@ export const Login: React.FC = () => {
 
     const [error, setError] = useState(undefined);
 
+    const registeredSuccess = query.registered === '1';
     const activationSuccess = query.activated === '1';
     const activationError = query.activation_error === '1';
     const passwordResetSuccess = query.password_reset === '1';
@@ -43,6 +44,9 @@ export const Login: React.FC = () => {
                     <br />Please <a href={discussURL}>discuss suggestions for improvements</a> and {' '}
                     <a href={issuesURL}>report issues or problems</a>.
                 </InfoBox>
+                {registeredSuccess && (
+                    <InfoBox msg="Konto zostało utworzone. Możesz się teraz zalogować." />
+                )}
                 {activationSuccess && (
                     <InfoBox msg="Konto zostało aktywowane. Możesz się teraz zalogować." />
                 )}

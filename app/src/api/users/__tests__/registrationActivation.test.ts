@@ -2,19 +2,24 @@ import { generateActivationToken, hashTokenSha256 } from '../../common/tokens';
 import * as userDataAccess from '../../dataAccess/user';
 import { transporter } from '../services/emailService';
 import {
-    activateUser,
-    ACTIVATION_TOKEN_EXPIRY_HOURS,
-    createUser,
-    INVALID_ACTIVATION_TOKEN_ERROR
+    completeRegistration,
+    INVALID_REGISTRATION_TOKEN_ERROR,
+    REGISTRATION_EMAIL_SENT_MESSAGE,
+    requestRegistrationEmail,
+    resetExistingEmailRateTracker,
+    verifyRegistrationLinkToken
 } from '../services/userService';
 import userController from '../userController';
 
 jest.mock('../../dataAccess/user', () => ({
     insertUser: jest.fn(),
     insertRegistrationToken: jest.fn(),
+    countRecentRegistrationTokensByEmail: jest.fn(),
+    verifyRegistrationToken: jest.fn(),
     deleteRegistrationTokenByHash: jest.fn(),
-    activateUserByRegistrationToken: jest.fn(),
-    deleteUnactivatedUserById: jest.fn(),
+    purgeExpiredRegistrationTokens: jest.fn(),
+    existsNonDeletedUserByEmail: jest.fn(),
+    consumeRegistrationTokenAndInsertUser: jest.fn(),
     selectUserAuthData: jest.fn(),
     verifyDummyPassword: jest.fn(),
     recordFailedLoginAttempt: jest.fn(),
@@ -27,6 +32,7 @@ jest.mock('../../dataAccess/user', () => ({
     selectUserIdByAPIKey: jest.fn(),
     revokeAllUserSessions: jest.fn(),
     softDeleteUserById: jest.fn(),
+    hasRecentPasswordResetToken: jest.fn(),
     invalidateUserPasswordResetTokens: jest.fn(),
     insertPasswordResetToken: jest.fn(),
     consumePasswordResetToken: jest.fn(),
@@ -40,8 +46,9 @@ jest.mock('../services/emailService', () => ({
 
 const mockedDA = userDataAccess as jest.Mocked<typeof userDataAccess>;
 const mockedSendMail = transporter.sendMail as jest.Mock;
+const flushAsync = () => new Promise(resolve => setTimeout(resolve, 10));
 
-describe('User Registration Domain Whitelist & Email Activation', () => {
+describe('Two-Step Anti-Enumeration Registration (Stage 1 & Stage 2)', () => {
     const originalOrigin = process.env.WEBAPP_ORIGIN;
     const originalDomains = process.env.ALLOWED_EMAIL_DOMAINS;
     const originalMailFrom = process.env.MAIL_FROM;
@@ -49,9 +56,11 @@ describe('User Registration Domain Whitelist & Email Activation', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
+        resetExistingEmailRateTracker();
         process.env.ALLOWED_EMAIL_DOMAINS = 'example.edu,student.example.edu,institute.org';
         process.env.WEBAPP_ORIGIN = 'https://example.org';
         process.env.MAIL_FROM = 'no-reply@example.org';
+        mockedDA.purgeExpiredRegistrationTokens.mockResolvedValue(0);
         consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     });
 
@@ -74,211 +83,197 @@ describe('User Registration Domain Whitelist & Email Activation', () => {
         }
     });
 
-    it('generates 64-char hex activation tokens', () => {
+    it('generates 64-char hex registration tokens', () => {
         const t1 = generateActivationToken();
         const t2 = generateActivationToken();
         expect(t1).toMatch(/^[0-9a-f]{64}$/);
         expect(t1).not.toBe(t2);
     });
 
-    it('rejects registration with disallowed email domain before DB insert or mail send', async () => {
-        await expect(
-            createUser(
-                {
-                    username: 'test_user',
-                    email: 'user@gmail.com',
-                    password: 'ExamplePass2026!'
-                },
-                'https://example.org'
-            )
-        ).rejects.toEqual(
-            expect.objectContaining({
-                error: expect.stringContaining('Rejestracja jest dostępna wyłącznie dla adresów e-mail w domenach')
-            })
+    it('Stage 1: rejects disallowed email domain before DB or SMTP access', async () => {
+        await expect(requestRegistrationEmail('user@gmail.com', 'https://example.org')).rejects.toThrow(
+            'Rejestracja jest dostępna wyłącznie dla adresów e-mail w domenach'
         );
-
-        expect(mockedDA.insertUser).not.toHaveBeenCalled();
+        expect(mockedDA.insertRegistrationToken).not.toHaveBeenCalled();
         expect(mockedSendMail).not.toHaveBeenCalled();
     });
 
-    it('normalizes email, stores SHA-256 activation hash, and emails raw activation link', async () => {
-        mockedDA.insertUser.mockResolvedValue({ user_id: '00000000-0000-4000-8000-000000000010' });
+    it('Stage 1: stores only SHA-256 token in registration_tokens (no users insert) and emails /complete-signup.html link', async () => {
+        mockedDA.existsNonDeletedUserByEmail.mockResolvedValue(false);
+        mockedDA.countRecentRegistrationTokensByEmail.mockResolvedValue(0);
         mockedDA.insertRegistrationToken.mockResolvedValue(undefined);
         mockedSendMail.mockResolvedValue({ messageId: 'msg-1' });
 
-        const res = await createUser(
-            {
-                username: 'test_user',
-                email: '  Test.User@STUDENT.EXAMPLE.EDU  ',
-                password: 'ExamplePass2026!'
-            },
-            'https://example.org'
-        );
+        const res = await requestRegistrationEmail('  Test.User@STUDENT.EXAMPLE.EDU  ', 'https://example.org');
+        await flushAsync();
 
-        expect(res.error).toBeUndefined();
-        expect(res.requires_activation).toBe(true);
-        expect(res.user_id).toBe('00000000-0000-4000-8000-000000000010');
-
-        expect(mockedDA.insertUser).toHaveBeenCalledTimes(1);
-        const [username, normalizedEmail, password, isActive] = mockedDA.insertUser.mock.calls[0];
-        expect(username).toBe('test_user');
-        expect(normalizedEmail).toBe('test.user@student.example.edu');
-        expect(password).toBe('ExamplePass2026!');
-        expect(isActive).toBe(false);
-
+        expect(res).toEqual({ success: true, message: REGISTRATION_EMAIL_SENT_MESSAGE });
+        expect(mockedDA.insertUser).not.toHaveBeenCalled();
         expect(mockedDA.insertRegistrationToken).toHaveBeenCalledTimes(1);
-        const [tokenEmail, storedHash, expiryHours] = mockedDA.insertRegistrationToken.mock.calls[0];
+
+        const [tokenEmail, storedHash, ttlHours] = mockedDA.insertRegistrationToken.mock.calls[0];
         expect(tokenEmail).toBe('test.user@student.example.edu');
         expect(storedHash).toMatch(/^[0-9a-f]{64}$/);
-        expect(expiryHours).toBe(ACTIVATION_TOKEN_EXPIRY_HOURS);
+        expect(ttlHours).toBe(2);
 
         expect(mockedSendMail).toHaveBeenCalledTimes(1);
         const mailOptions = mockedSendMail.mock.calls[0][0];
         expect(mailOptions.to).toBe('test.user@student.example.edu');
-        expect(mailOptions.from).toBe('no-reply@example.org');
-        const match = (mailOptions.text as string).match(/\/api\/users\/activate\?token=([0-9a-f]{64})/);
+        const match = (mailOptions.text as string).match(/\/complete-signup\.html\?token=([0-9a-f]{64})/);
         expect(match).not.toBeNull();
-        const rawTokenInEmail = match![1];
-        expect(rawTokenInEmail).not.toBe(storedHash);
-        expect(hashTokenSha256(rawTokenInEmail)).toBe(storedHash);
+        expect(hashTokenSha256(match![1])).toBe(storedHash);
     });
 
-    it('rolls back unactivated user when SMTP sending fails', async () => {
-        mockedDA.insertUser.mockResolvedValue({ user_id: '00000000-0000-4000-8000-000000000011' });
-        mockedDA.insertRegistrationToken.mockResolvedValue(undefined);
-        mockedDA.deleteRegistrationTokenByHash.mockResolvedValue(undefined);
-        mockedSendMail.mockRejectedValue(new Error('SMTP connection refused'));
-        mockedDA.deleteUnactivatedUserById.mockResolvedValue(undefined);
+    it('Stage 1: returns identical neutral response and sends account-exists notice when email is already registered', async () => {
+        mockedDA.existsNonDeletedUserByEmail.mockResolvedValue(true);
+        mockedSendMail.mockResolvedValue({ messageId: 'msg-existing' });
 
-        const res = await createUser(
-            {
-                username: 'test_user',
-                email: 'user@example.edu',
-                password: 'ExamplePass2026!'
-            },
-            'https://example.org'
-        );
-
-        expect(res.user_id).toBeUndefined();
-        expect(res.error).toContain('Nie udało się wysłać wiadomości aktywacyjnej');
-        expect(mockedDA.deleteRegistrationTokenByHash).toHaveBeenCalledTimes(1);
-        expect(mockedDA.deleteUnactivatedUserById).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000011');
-    });
-
-    it('hashes raw activation token and activates user', async () => {
-        const rawToken = 'b'.repeat(64);
-        mockedDA.activateUserByRegistrationToken.mockResolvedValue('00000000-0000-4000-8000-000000000012');
-
-        const res = await activateUser(`  ${rawToken}  `);
-
-        expect(mockedDA.activateUserByRegistrationToken).toHaveBeenCalledWith(hashTokenSha256(rawToken));
-        expect(res).toEqual({ success: true, user_id: '00000000-0000-4000-8000-000000000012' });
-    });
-
-    it('rejects empty or unknown activation token', async () => {
-        expect(await activateUser('')).toEqual({ error: INVALID_ACTIVATION_TOKEN_ERROR });
-        expect(mockedDA.activateUserByRegistrationToken).not.toHaveBeenCalled();
-
-        mockedDA.activateUserByRegistrationToken.mockResolvedValue(undefined);
-        expect(await activateUser('c'.repeat(64))).toEqual({ error: INVALID_ACTIVATION_TOKEN_ERROR });
-    });
-
-    const flushAsync = () => new Promise(resolve => setTimeout(resolve, 0));
-
-    it('userController.createUser rejects missing or mismatched email confirmation', async () => {
-        const reqMissing: any = {
-            session: {},
-            body: { username: 'test_user', password: 'ExamplePass2026!' }
-        };
-        const resMissing: any = { setHeader: jest.fn(), status: jest.fn().mockReturnThis(), send: jest.fn() };
-        userController.createUser(reqMissing, resMissing, jest.fn());
+        const res = await requestRegistrationEmail('existing@example.edu', 'https://example.org');
         await flushAsync();
-        expect(resMissing.status).toHaveBeenCalledWith(400);
-        expect(resMissing.send).toHaveBeenCalledWith({ error: 'Adres e-mail jest wymagany.' });
+
+        expect(res).toEqual({ success: true, message: REGISTRATION_EMAIL_SENT_MESSAGE });
+        expect(mockedDA.insertRegistrationToken).not.toHaveBeenCalled();
+        expect(mockedSendMail).toHaveBeenCalledTimes(1);
+        expect(mockedSendMail.mock.calls[0][0].text).toContain('/forgotten-password.html');
+
+        // Second immediate attempt is suppressed by cooldown
+        const res2 = await requestRegistrationEmail('existing@example.edu', 'https://example.org');
+        await flushAsync();
+        expect(res2).toEqual({ success: true, message: REGISTRATION_EMAIL_SENT_MESSAGE });
+        expect(mockedSendMail).toHaveBeenCalledTimes(1);
+    });
+
+    it('Stage 1: enforces per-email cooldown and daily limit silently without sending duplicate SMTP', async () => {
+        mockedDA.existsNonDeletedUserByEmail.mockResolvedValue(false);
+        mockedDA.countRecentRegistrationTokensByEmail.mockResolvedValueOnce(1);
+
+        const res = await requestRegistrationEmail('cool@example.edu', 'https://example.org');
+        await flushAsync();
+
+        expect(res).toEqual({ success: true, message: REGISTRATION_EMAIL_SENT_MESSAGE });
+        expect(mockedDA.insertRegistrationToken).not.toHaveBeenCalled();
+        expect(mockedSendMail).not.toHaveBeenCalled();
+
+        // Cooldown OK (0), daily limit hit (5)
+        mockedDA.countRecentRegistrationTokensByEmail.mockResolvedValueOnce(0).mockResolvedValueOnce(5);
+        const res2 = await requestRegistrationEmail('daily@example.edu', 'https://example.org');
+        await flushAsync();
+
+        expect(res2).toEqual({ success: true, message: REGISTRATION_EMAIL_SENT_MESSAGE });
+        expect(mockedDA.insertRegistrationToken).not.toHaveBeenCalled();
+        expect(mockedSendMail).not.toHaveBeenCalled();
+    });
+
+    it('Stage 2: verifyRegistrationLinkToken checks token read-only without consuming it', async () => {
+        const rawToken = 'a'.repeat(64);
+        mockedDA.verifyRegistrationToken.mockResolvedValueOnce({ email: 'user@example.edu' });
+
+        const valid = await verifyRegistrationLinkToken(`  ${rawToken}  `);
+        expect(valid).toEqual({ valid: true });
+        expect(mockedDA.verifyRegistrationToken).toHaveBeenCalledWith(hashTokenSha256(rawToken));
+
+        mockedDA.verifyRegistrationToken.mockResolvedValueOnce(undefined);
+        const invalid = await verifyRegistrationLinkToken('b'.repeat(64));
+        expect(invalid).toEqual({ valid: false, error: INVALID_REGISTRATION_TOKEN_ERROR });
+    });
+
+    it('Stage 2: completeRegistration creates user atomically and handles username conflict with 409', async () => {
+        const rawToken = 'c'.repeat(64);
+        mockedDA.consumeRegistrationTokenAndInsertUser.mockResolvedValueOnce({
+            error: 'Username already registered',
+            conflict: true
+        });
+
+        const conflictRes = await completeRegistration({
+            token: rawToken,
+            username: 'taken_user',
+            password: 'ExamplePass2026!',
+            acceptedTerms: true
+        });
+        expect(conflictRes).toEqual({ error: 'Username already registered', statusCode: 409 });
+
+        mockedDA.consumeRegistrationTokenAndInsertUser.mockResolvedValueOnce({
+            user_id: '00000000-0000-4000-8000-000000000020'
+        });
+
+        const okRes = await completeRegistration({
+            token: rawToken,
+            username: 'fresh_user',
+            password: 'ExamplePass2026!',
+            acceptedTerms: true
+        });
+        expect(okRes).toEqual({ user_id: '00000000-0000-4000-8000-000000000020' });
+        expect(mockedDA.consumeRegistrationTokenAndInsertUser).toHaveBeenLastCalledWith(
+            hashTokenSha256(rawToken),
+            'fresh_user',
+            'ExamplePass2026!'
+        );
+    });
+
+    it('Stage 2: rejects missing acceptedTerms or reserved username before DB call', async () => {
+        await expect(
+            completeRegistration({
+                token: 'd'.repeat(64),
+                username: 'valid_user',
+                password: 'ExamplePass2026!',
+                acceptedTerms: false
+            })
+        ).rejects.toThrow('Musisz zaakceptować regulamin');
+
+        await expect(
+            completeRegistration({
+                token: 'd'.repeat(64),
+                username: 'admin',
+                password: 'ExamplePass2026!',
+                acceptedTerms: true
+            })
+        ).rejects.toThrow('zarezerwowana');
+
+        expect(mockedDA.consumeRegistrationTokenAndInsertUser).not.toHaveBeenCalled();
+    });
+
+    it('Controllers: requestRegistrationEmail returns 202 and validates email confirmation; completeRegistration returns 201 without creating session', async () => {
+        mockedDA.existsNonDeletedUserByEmail.mockResolvedValue(false);
+        mockedDA.countRecentRegistrationTokensByEmail.mockResolvedValue(0);
+        mockedDA.insertRegistrationToken.mockResolvedValue(undefined);
+        mockedSendMail.mockResolvedValue({ messageId: 'msg-ctrl' });
 
         const reqMismatch: any = {
             session: {},
-            body: {
-                username: 'test_user',
-                email: 'user1@institute.org',
-                confirm_email: 'user2@institute.org',
-                password: 'ExamplePass2026!'
-            }
+            body: { email: 'a@institute.org', confirm_email: 'b@institute.org' }
         };
         const resMismatch: any = { setHeader: jest.fn(), status: jest.fn().mockReturnThis(), send: jest.fn() };
-        userController.createUser(reqMismatch, resMismatch, jest.fn());
+        userController.requestRegistrationEmail(reqMismatch, resMismatch, jest.fn());
         await flushAsync();
         expect(resMismatch.status).toHaveBeenCalledWith(400);
-        expect(resMismatch.send).toHaveBeenCalledWith({ error: 'Podane adresy e-mail nie są identyczne.' });
-    });
 
-    it('userController.createUser requires email confirmation and does not create session when activation is required', async () => {
-        mockedDA.insertUser.mockResolvedValue({ user_id: '00000000-0000-4000-8000-000000000013' });
-        mockedDA.insertRegistrationToken.mockResolvedValue(undefined);
-        mockedSendMail.mockResolvedValue({ messageId: 'msg-2' });
+        const reqOk: any = {
+            session: {},
+            body: { email: 'User@institute.org', confirm_email: 'user@institute.org ' }
+        };
+        const resOk: any = { setHeader: jest.fn(), status: jest.fn().mockReturnThis(), send: jest.fn() };
+        userController.requestRegistrationEmail(reqOk, resOk, jest.fn());
+        await flushAsync();
+        expect(resOk.status).toHaveBeenCalledWith(202);
+        expect(resOk.send).toHaveBeenCalledWith({ success: true, message: REGISTRATION_EMAIL_SENT_MESSAGE });
 
-        const req: any = {
+        mockedDA.consumeRegistrationTokenAndInsertUser.mockResolvedValueOnce({
+            user_id: '00000000-0000-4000-8000-000000000021'
+        });
+        const reqComplete: any = {
             session: {},
             body: {
-                username: 'test_user',
-                email: 'User@institute.org',
-                confirm_email: 'user@institute.org ',
-                password: 'ExamplePass2026!'
+                token: 'e'.repeat(64),
+                username: 'new_user_21',
+                password: 'ExamplePass2026!',
+                accepted_terms: true
             }
         };
-        const res: any = {
-            setHeader: jest.fn(),
-            status: jest.fn().mockReturnThis(),
-            send: jest.fn()
-        };
-
-        userController.createUser(req, res, jest.fn());
+        const resComplete: any = { setHeader: jest.fn(), status: jest.fn().mockReturnThis(), send: jest.fn() };
+        userController.completeRegistration(reqComplete, resComplete, jest.fn());
         await flushAsync();
-
-        expect(req.session.user_id).toBeUndefined();
-        expect(res.status).toHaveBeenCalledWith(201);
-        expect(res.send).toHaveBeenCalledWith(
-            expect.objectContaining({
-                success: true,
-                requires_activation: true
-            })
-        );
-    });
-
-    it('userController.activateUser redirects browser requests and returns JSON for API clients', async () => {
-        const rawToken = 'd'.repeat(64);
-        mockedDA.activateUserByRegistrationToken.mockResolvedValueOnce('00000000-0000-4000-8000-000000000014');
-
-        const browserReq: any = {
-            query: { token: rawToken },
-            accepts: jest.fn().mockReturnValue('html')
-        };
-        const browserRes: any = {
-            setHeader: jest.fn(),
-            redirect: jest.fn(),
-            status: jest.fn().mockReturnThis(),
-            send: jest.fn()
-        };
-
-        userController.activateUser(browserReq, browserRes, jest.fn());
-        await flushAsync();
-        expect(browserRes.redirect).toHaveBeenCalledWith('/login.html?activated=1');
-
-        mockedDA.activateUserByRegistrationToken.mockResolvedValueOnce(undefined);
-        const jsonReq: any = {
-            query: { token: 'invalid', format: 'json' },
-            accepts: jest.fn().mockReturnValue('json')
-        };
-        const jsonRes: any = {
-            setHeader: jest.fn(),
-            redirect: jest.fn(),
-            status: jest.fn().mockReturnThis(),
-            send: jest.fn()
-        };
-
-        userController.activateUser(jsonReq, jsonRes, jest.fn());
-        await flushAsync();
-        expect(jsonRes.status).toHaveBeenCalledWith(400);
-        expect(jsonRes.send).toHaveBeenCalledWith({ error: INVALID_ACTIVATION_TOKEN_ERROR });
+        expect(reqComplete.session.user_id).toBeUndefined();
+        expect(resComplete.status).toHaveBeenCalledWith(201);
+        expect(resComplete.setHeader).toHaveBeenCalledWith('Referrer-Policy', 'no-referrer');
     });
 });

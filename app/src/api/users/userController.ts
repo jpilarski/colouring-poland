@@ -13,71 +13,79 @@ import { TokenVerificationError, ValidationError } from '../errors';
 import * as passwordResetService from './services/passwordResetService';
 import * as userService from './services/userService';
 
-const createUser = asyncController(async (req: express.Request, res: express.Response) => {
+const requestRegistrationEmail = asyncController(async (req: express.Request, res: express.Response) => {
     setNoStoreHeaders(res);
-    const user = req.body;
     if (req.session.user_id) {
         return res.status(400).send({ error: 'Already signed in' });
     }
 
-    if (typeof user?.email !== 'string' || user.email.trim().length === 0) {
+    const email = req.body?.email;
+    const confirmEmail = req.body?.confirm_email;
+
+    if (typeof email !== 'string' || email.trim().length === 0) {
         return res.status(400).send({ error: 'Adres e-mail jest wymagany.' });
     }
 
     if (
-        typeof user?.confirm_email !== 'string' ||
-        normalizeEmail(user.email) !== normalizeEmail(user.confirm_email)
+        typeof confirmEmail !== 'string' ||
+        normalizeEmail(email) !== normalizeEmail(confirmEmail)
     ) {
         return res.status(400).send({ error: 'Podane adresy e-mail nie są identyczne.' });
     }
 
     try {
         const origin = getWebAppOrigin();
-        const result = await userService.createUser(user, origin);
-        if (result.error) {
-            req.session.user_id = undefined;
-            return res.status(result.statusCode ?? 400).send({ error: result.error });
-        }
-        if (result.requires_activation) {
-            req.session.user_id = undefined;
-            return res.status(201).send({
-                success: true,
-                requires_activation: true,
-                message: result.message
-            });
-        }
-        if (result.user_id) {
-            req.session.user_id = result.user_id;
-            return res.status(201).send({ user_id: result.user_id });
-        }
-        req.session.user_id = undefined;
-        return res.status(400).send({ error: 'Failed to create user account.' });
+        const result = await userService.requestRegistrationEmail(email, origin);
+        return res.status(202).send(result);
     } catch (err: any) {
-        if (err && typeof err === 'object' && typeof err.error === 'string') {
-            return res.status(400).send({ error: err.error });
+        if (err instanceof ValidationError) {
+            return res.status(400).send({ error: err.message });
         }
-        console.error('Error in createUser:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
-        return res.status(500).send({ error: 'Failed to create user account.' });
+        console.error('Error in requestRegistrationEmail:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
+        return res.status(500).send({ error: 'Failed to process registration request.' });
     }
 });
 
-const activateUser = asyncController(async (req: express.Request, res: express.Response) => {
+const verifyRegistrationToken = asyncController(async (req: express.Request, res: express.Response) => {
     setNoStoreHeaders(res);
-    const rawToken = typeof req.query.token === 'string' ? req.query.token : '';
-    const result = await userService.activateUser(rawToken);
-    const wantsJson = req.query.format === 'json' || req.accepts(['html', 'json']) === 'json';
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    const rawToken = typeof req.body?.token === 'string' ? req.body.token : '';
+    const result = await userService.verifyRegistrationLinkToken(rawToken);
+    if (!result.valid) {
+        return res.status(400).send({ valid: false, error: result.error });
+    }
+    return res.status(200).send({ valid: true });
+});
 
-    if (result.success) {
-        if (wantsJson) {
-            return res.status(200).send({ success: true });
+const completeRegistration = asyncController(async (req: express.Request, res: express.Response) => {
+    setNoStoreHeaders(res);
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    if (req.session.user_id) {
+        return res.status(400).send({ error: 'Already signed in' });
+    }
+
+    try {
+        const result = await userService.completeRegistration({
+            token: req.body?.token,
+            username: req.body?.username,
+            password: req.body?.password,
+            acceptedTerms: req.body?.accepted_terms
+        });
+
+        if (result.error) {
+            return res.status(result.statusCode ?? 400).send({ error: result.error });
         }
-        return res.redirect('/login.html?activated=1');
+        return res.status(201).send({
+            success: true,
+            message: 'Konto zostało utworzone. Możesz się teraz zalogować.'
+        });
+    } catch (err: any) {
+        if (err instanceof ValidationError) {
+            return res.status(400).send({ error: err.message });
+        }
+        console.error('Error in completeRegistration:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
+        return res.status(500).send({ error: 'Failed to complete registration.' });
     }
-
-    if (wantsJson) {
-        return res.status(400).send({ error: result.error });
-    }
-    return res.redirect('/login.html?activation_error=1');
 });
 
 const getCurrentUser = asyncController(async (req: express.Request, res: express.Response) => {
@@ -164,7 +172,6 @@ const resetPassword = asyncController(async function (req: express.Request, res:
     }
 
     if (req.body.email != undefined) {
-        // first stage: dispatch reset email asynchronously to avoid timing-based email enumeration
         const origin = getWebAppOrigin();
         void passwordResetService.sendPasswordResetToken(req.body.email, origin).catch(err => {
             console.error(
@@ -176,7 +183,6 @@ const resetPassword = asyncController(async function (req: express.Request, res:
 
         return res.status(202).send({ success: true });
     } else if (req.body.token != undefined) {
-        // second stage: verify token and reset password
         if (req.body.password == undefined) {
             return res.status(400).send({ error: 'Expected a new password' });
         }
@@ -249,8 +255,9 @@ const revokeApiKey = asyncController(async (req: express.Request, res: express.R
 });
 
 export default {
-    createUser,
-    activateUser,
+    requestRegistrationEmail,
+    verifyRegistrationToken,
+    completeRegistration,
     getCurrentUser,
     deleteCurrentUser,
     logoutAllDevices,

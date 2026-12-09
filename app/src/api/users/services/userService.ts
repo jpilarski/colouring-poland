@@ -1,159 +1,270 @@
 import nodemailer from 'nodemailer';
 import url, { URL } from 'url';
-import { promisify } from 'util';
-import { Session, SessionData } from 'express-session';
+
 import {
-    insertUser,
-    insertRegistrationToken,
-    deleteRegistrationTokenByHash,
-    activateUserByRegistrationToken,
-    deleteUnactivatedUserById,
-    invalidateUserPasswordResetTokens,
-    selectUserAuthData,
-    verifyDummyPassword,
-    recordFailedLoginAttempt,
-    recordSuccessfulLogin,
-    selectUserById,
-    selectUserByEmail,
-    updateUserAPIKey,
-    clearUserAPIKey,
-    verifyUserPasswordById,
-    selectUserIdByAPIKey,
-    revokeAllUserSessions,
-    softDeleteUserById,
-    UserProfileRow,
-    UserEmailRow
-} from '../../dataAccess/user';
-import { generateActivationToken, generateApiKey, hashTokenSha256 } from '../../common/tokens';
-import { validateEmail, validatePassword, validateUsername, ValidationError } from '../../common/validation';
-import { ccConfig as config } from '../../../config';
+    generateActivationToken,
+    generateApiKey,
+    hashTokenSha256
+} from '../../common/tokens';
 import {
-    getActivationTokenTtlHours,
+    validateAcceptedTerms,
+    validateEmail,
+    validatePassword,
+    validateUsername
+} from '../../common/validation';
+import {
     getAuthLockoutMinutes,
     getAuthMaxFailedAttempts,
-    getPasswordPolicy
+    getEmailCooldownSeconds,
+    getEmailDailyLimitPerAddress,
+    getPasswordPolicy,
+    getRegistrationTokenTtlHours
 } from '../../config/runtimeConfig';
+import {
+    clearUserAPIKey,
+    consumeRegistrationTokenAndInsertUser,
+    countRecentRegistrationTokensByEmail,
+    deleteRegistrationTokenByHash,
+    existsNonDeletedUserByEmail,
+    insertRegistrationToken,
+    invalidateUserPasswordResetTokens,
+    purgeExpiredRegistrationTokens,
+    recordFailedLoginAttempt,
+    recordSuccessfulLogin,
+    revokeAllUserSessions,
+    selectUserAuthData,
+    selectUserByEmail,
+    selectUserById,
+    selectUserIdByAPIKey,
+    softDeleteUserById,
+    updateUserAPIKey,
+    UserEmailRow,
+    UserProfileRow,
+    verifyDummyPassword,
+    verifyRegistrationToken,
+    verifyUserPasswordById
+} from '../../dataAccess/user';
+import { ccConfig as config } from '../../../config';
 import { transporter } from './emailService';
 
-const MAX_FAILED_LOGIN_ATTEMPTS = 5;
-const ACCOUNT_LOCKOUT_MINUTES = 15;
-const ACTIVATION_TOKEN_EXPIRY_HOURS = 48;
-const INVALID_CREDENTIALS_ERROR = 'Niepoprawny login lub hasło.';
-const ACCOUNT_NOT_ACTIVATED_ERROR = 'Konto nie zostało jeszcze aktywowane. Sprawdź swoją skrzynkę e-mail.';
-const INVALID_ACTIVATION_TOKEN_ERROR = 'Link aktywacyjny jest nieprawidłowy lub wygasł.';
-const ACTIVATION_EMAIL_SENT_MESSAGE =
-    'Konto zostało utworzone. Wysłaliśmy link aktywacyjny na podany adres e-mail (ważny 48 godzin).';
+const MAX_FAILED_LOGIN_ATTEMPTS = getAuthMaxFailedAttempts();
+const ACCOUNT_LOCKOUT_MINUTES = getAuthLockoutMinutes();
+const REGISTRATION_TOKEN_EXPIRY_HOURS = getRegistrationTokenTtlHours();
+const INVALID_CREDENTIALS_ERROR = 'Nieprawidłowa nazwa użytkownika lub hasło.';
+const ACCOUNT_NOT_ACTIVATED_ERROR =
+    'Konto nie zostało jeszcze aktywowane. Sprawdź swoją skrzynkę e-mail i kliknij link aktywacyjny.';
+const INVALID_REGISTRATION_TOKEN_ERROR = 'Link rejestracyjny jest nieprawidłowy lub wygasł.';
+const REGISTRATION_EMAIL_SENT_MESSAGE =
+    'Jeśli podany adres e-mail może zostać użyty do rejestracji, wysłaliśmy na niego wiadomość z dalszymi instrukcjami. Sprawdź skrzynkę odbiorczą (oraz folder Spam).';
 
-export interface CreateUserResult {
-    user_id?: string;
-    requires_activation?: boolean;
-    message?: string;
-    error?: string;
-    statusCode?: 400 | 409 | 500 | 503;
+// In-memory rate tracker for addresses that already have accounts (no registration_tokens rows created)
+const existingEmailSendTimestamps = new Map<string, number[]>();
+
+function isWithinExistingEmailRateLimit(email: string, cooldownSeconds: number, dailyLimit: number): boolean {
+    const now = Date.now();
+    const dayAgo = now - 24 * 60 * 60 * 1000;
+    const prev = (existingEmailSendTimestamps.get(email) || []).filter(ts => ts > dayAgo);
+    if (prev.length === 0) {
+        existingEmailSendTimestamps.delete(email);
+    } else {
+        existingEmailSendTimestamps.set(email, prev);
+    }
+    if (dailyLimit > 0 && prev.length >= dailyLimit) {
+        return false;
+    }
+    if (cooldownSeconds > 0 && prev.some(ts => ts > now - cooldownSeconds * 1000)) {
+        return false;
+    }
+    prev.push(now);
+    existingEmailSendTimestamps.set(email, prev);
+    return true;
+}
+
+function resetExistingEmailRateTracker(): void {
+    existingEmailSendTimestamps.clear();
 }
 
 export interface AuthUserResult {
     user_id?: string;
     error?: string;
-    statusCode?: 401 | 403 | 429;
+    statusCode?: number;
     retryAfterSeconds?: number;
 }
 
-function getActivationEmail(email: string, rawToken: string, siteOrigin: string): nodemailer.SendMailOptions {
-    const linkUrl = new URL(siteOrigin);
-    linkUrl.pathname = '/api/users/activate';
-    linkUrl.search = `?token=${encodeURIComponent(rawToken)}`;
-    const linkString = url.format(linkUrl);
+export interface CompleteRegistrationInput {
+    token: string;
+    username: string;
+    password: string;
+    acceptedTerms: unknown;
+}
 
+export interface CompleteRegistrationResult {
+    user_id?: string;
+    error?: string;
+    statusCode?: number;
+}
+
+function getFromAddress(): string {
     const fromAddress = process.env.MAIL_FROM?.trim();
     if (!fromAddress || fromAddress === 'tbd') {
         throw new Error('MAIL_FROM is not configured');
     }
+    return fromAddress;
+}
+
+function getRegistrationLinkEmail(
+    email: string,
+    token: string,
+    siteOrigin: string,
+    ttlHours: number = getRegistrationTokenTtlHours()
+): nodemailer.SendMailOptions {
+    const linkUrl = new URL(siteOrigin);
+    linkUrl.pathname = '/complete-signup.html';
+    linkUrl.search = `?token=${encodeURIComponent(token)}`;
+    const linkString = url.format(linkUrl);
 
     const messageBody = `Witaj,
 
-Dziękujemy za rejestrację w platformie Colouring ${config.cityName}.
-Aby aktywować swoje konto, kliknij poniższy link w ciągu 48 godzin:
+Otrzymaliśmy prośbę o rejestrację konta w serwisie Colouring ${config.cityName} dla tego adresu e-mail.
+Aby dokończyć rejestrację i wybrać swoją nazwę użytkownika oraz hasło, kliknij poniższy link w ciągu ${ttlHours} godz.:
 
 ${linkString}
 
-Jeśli to nie Ty zakładałeś/aś to konto, zignoruj tę wiadomość.
+Jeśli to nie Ty rozpoczynałeś/aś rejestrację, zignoruj tę wiadomość — żadne konto nie zostało jeszcze utworzone.
 `;
 
     return {
         text: messageBody,
-        subject: `Aktywacja konta – Colouring ${config.cityName}`,
+        subject: `Dokończ rejestrację – Colouring ${config.cityName}`,
         to: email,
-        from: fromAddress
+        from: getFromAddress()
     };
 }
 
-async function createUser(user: any, siteOrigin: string): Promise<CreateUserResult> {
-    let normalizedEmail: string;
-    try {
-        validateUsername(user.username);
-        normalizedEmail = validateEmail(user.email);
-        validatePassword(user.password);
-    } catch (err) {
-        if (err instanceof ValidationError) throw { error: err.message };
-        throw err;
-    }
+function getExistingAccountNoticeEmail(
+    email: string,
+    siteOrigin: string
+): nodemailer.SendMailOptions {
+    const resetUrl = new URL(siteOrigin);
+    resetUrl.pathname = '/forgotten-password.html';
+    const resetLink = url.format(resetUrl);
 
-    const rawActivationToken = generateActivationToken();
-    const activationTokenHash = hashTokenSha256(rawActivationToken);
+    const messageBody = `Witaj,
 
-    const inserted = await insertUser(
-        user.username,
-        normalizedEmail,
-        user.password,
-        false
-    );
+Ktoś (prawdopodobnie Ty) próbował zarejestrować nowe konto w serwisie Colouring ${config.cityName} przy użyciu tego adresu e-mail, ale konto dla tego adresu już istnieje.
 
-    if (inserted.error || !inserted.user_id) {
-        return {
-            error: inserted.error || 'Database error',
-            statusCode: inserted.conflict ? 409 : 500
-        };
-    }
+Jeśli nie pamiętasz swojego loginu lub hasła, możesz odzyskać dostęp pod poniższym linkiem:
 
-    try {
-        await insertRegistrationToken(normalizedEmail, activationTokenHash, getActivationTokenTtlHours());
-        await transporter.sendMail(getActivationEmail(normalizedEmail, rawActivationToken, siteOrigin));
-    } catch (err: any) {
-        console.error('Error sending activation email:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
-        await deleteRegistrationTokenByHash(activationTokenHash).catch(() => undefined);
-        await deleteUnactivatedUserById(inserted.user_id).catch(cleanupErr => {
-            console.error(
-                'Error rolling back unactivated user:',
-                cleanupErr?.code || 'UNKNOWN',
-                cleanupErr?.message || 'Unexpected error'
-            );
-        });
-        return {
-            error: 'Nie udało się wysłać wiadomości aktywacyjnej. Spróbuj ponownie później.',
-            statusCode: 503
-        };
-    }
+${resetLink}
+
+Jeśli to nie Ty wysłałeś/aś tę prośbę, możesz bezpiecznie zignorować tę wiadomość.
+`;
 
     return {
-        user_id: inserted.user_id,
-        requires_activation: true,
-        message: ACTIVATION_EMAIL_SENT_MESSAGE
+        text: messageBody,
+        subject: `Informacja o koncie – Colouring ${config.cityName}`,
+        to: email,
+        from: getFromAddress()
     };
 }
 
-async function activateUser(rawToken: string): Promise<{ success?: boolean; user_id?: string; error?: string }> {
+async function requestRegistrationEmail(
+    rawEmail: string,
+    siteOrigin: string
+): Promise<{ success: true; message: string }> {
+    const normalizedEmail = validateEmail(rawEmail);
+
+    await Promise.resolve(purgeExpiredRegistrationTokens(24)).catch(err => {
+        console.error(
+            'Error purging expired registration tokens:',
+            err?.code || 'UNKNOWN',
+            err?.message || 'Unexpected error'
+        );
+    });
+
+    const cooldownSeconds = getEmailCooldownSeconds();
+    const dailyLimit = getEmailDailyLimitPerAddress();
+    const accountExists = await existsNonDeletedUserByEmail(normalizedEmail);
+
+    if (accountExists) {
+        if (isWithinExistingEmailRateLimit(normalizedEmail, cooldownSeconds, dailyLimit)) {
+            void Promise.resolve()
+                .then(() => transporter.sendMail(getExistingAccountNoticeEmail(normalizedEmail, siteOrigin)))
+                .catch(err => {
+                    console.error(
+                        'Error sending existing-account registration notice:',
+                        err?.code || 'UNKNOWN',
+                        err?.message || 'Unexpected error'
+                    );
+                });
+        }
+        return { success: true, message: REGISTRATION_EMAIL_SENT_MESSAGE };
+    }
+
+    if (cooldownSeconds > 0) {
+        const recentCount = await countRecentRegistrationTokensByEmail(normalizedEmail, cooldownSeconds);
+        if (recentCount > 0) {
+            return { success: true, message: REGISTRATION_EMAIL_SENT_MESSAGE };
+        }
+    }
+    if (dailyLimit > 0) {
+        const dailyCount = await countRecentRegistrationTokensByEmail(normalizedEmail, 24 * 60 * 60);
+        if (dailyCount >= dailyLimit) {
+            return { success: true, message: REGISTRATION_EMAIL_SENT_MESSAGE };
+        }
+    }
+
+    const rawToken = generateActivationToken();
+    const tokenHash = hashTokenSha256(rawToken);
+    const ttlHours = getRegistrationTokenTtlHours();
+    await insertRegistrationToken(normalizedEmail, tokenHash, ttlHours);
+
+    void Promise.resolve()
+        .then(() => transporter.sendMail(getRegistrationLinkEmail(normalizedEmail, rawToken, siteOrigin, ttlHours)))
+        .catch(async err => {
+            console.error(
+                'Error sending registration link email:',
+                err?.code || 'UNKNOWN',
+                err?.message || 'Unexpected error'
+            );
+            await Promise.resolve(deleteRegistrationTokenByHash(tokenHash)).catch(() => undefined);
+        });
+
+    return { success: true, message: REGISTRATION_EMAIL_SENT_MESSAGE };
+}
+
+async function verifyRegistrationLinkToken(rawToken: string): Promise<{ valid: boolean; error?: string }> {
     if (typeof rawToken !== 'string' || rawToken.trim().length === 0) {
-        return { error: INVALID_ACTIVATION_TOKEN_ERROR };
+        return { valid: false, error: INVALID_REGISTRATION_TOKEN_ERROR };
     }
-
     const tokenHash = hashTokenSha256(rawToken.trim());
-    const userId = await activateUserByRegistrationToken(tokenHash);
-    if (!userId) {
-        return { error: INVALID_ACTIVATION_TOKEN_ERROR };
+    const row = await verifyRegistrationToken(tokenHash);
+    if (!row) {
+        return { valid: false, error: INVALID_REGISTRATION_TOKEN_ERROR };
     }
+    return { valid: true };
+}
 
-    return { success: true, user_id: userId };
+async function completeRegistration(input: CompleteRegistrationInput): Promise<CompleteRegistrationResult> {
+    if (typeof input.token !== 'string' || input.token.trim().length === 0) {
+        return { error: INVALID_REGISTRATION_TOKEN_ERROR, statusCode: 400 };
+    }
+    validateAcceptedTerms(input.acceptedTerms);
+    validateUsername(input.username);
+    validatePassword(input.password);
+
+    const tokenHash = hashTokenSha256(input.token.trim());
+    const result = await consumeRegistrationTokenAndInsertUser(tokenHash, input.username, input.password);
+    if (result.invalidToken) {
+        return { error: INVALID_REGISTRATION_TOKEN_ERROR, statusCode: 400 };
+    }
+    if (result.conflict) {
+        return { error: result.error, statusCode: 409 };
+    }
+    if (result.error || !result.user_id) {
+        return { error: result.error || 'Database error', statusCode: 500 };
+    }
+    return { user_id: result.user_id };
 }
 
 async function authUser(username: string, password: string): Promise<AuthUserResult> {
@@ -231,13 +342,34 @@ async function getUserByEmail(email: string): Promise<UserEmailRow | undefined> 
 async function getNewUserAPIKey(id: string): Promise<{ api_key?: string; error?: string }> {
     const rawApiKey = generateApiKey();
     const apiKeyHash = hashTokenSha256(rawApiKey);
-    const result = await updateUserAPIKey(id, apiKeyHash);
-    if (result.error) return { error: result.error };
+    const updated = await updateUserAPIKey(id, apiKeyHash);
+    if (updated.error) {
+        return { error: updated.error };
+    }
     return { api_key: rawApiKey };
 }
 
-async function revokeUserAPIKey(id: string): Promise<{ success?: boolean; error?: string }> {
-    return clearUserAPIKey(id);
+async function authAPIUser(apiKey: string): Promise<string | undefined> {
+    if (typeof apiKey !== 'string' || apiKey.trim().length === 0) {
+        return undefined;
+    }
+    return selectUserIdByAPIKey(hashTokenSha256(apiKey.trim()));
+}
+
+async function logout(session: any): Promise<void> {
+    return new Promise((resolve, reject) => {
+        session.destroy((err: any) => {
+            if (err) {
+                console.error('Failed to destroy session:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
+                return reject(err);
+            }
+            resolve();
+        });
+    });
+}
+
+async function deleteUser(id: string): Promise<{ success?: boolean; error?: string }> {
+    return softDeleteUserById(id);
 }
 
 async function verifyUserPassword(userId: string, password: string): Promise<boolean> {
@@ -247,42 +379,34 @@ async function verifyUserPassword(userId: string, password: string): Promise<boo
     return verifyUserPasswordById(userId, password);
 }
 
-async function authAPIUser(rawKey: string): Promise<string | undefined> {
-    if (typeof rawKey !== 'string' || rawKey.trim().length === 0) return undefined;
-    return selectUserIdByAPIKey(hashTokenSha256(rawKey.trim()));
+async function revokeUserSessions(userId: string): Promise<number> {
+    return revokeAllUserSessions(userId);
 }
 
-async function revokeUserSessions(id: string): Promise<number> {
-    return revokeAllUserSessions(id);
-}
-
-async function deleteUser(id: string): Promise<{ success?: boolean; error?: string }> {
-    return softDeleteUserById(id);
-}
-
-function logout(session: Session & Partial<SessionData>): Promise<void> {
-    session.user_id = undefined;
-    return promisify(session.destroy.bind(session))();
+async function revokeUserAPIKey(userId: string): Promise<{ success?: boolean; error?: string }> {
+    return clearUserAPIKey(userId);
 }
 
 export {
     MAX_FAILED_LOGIN_ATTEMPTS,
     ACCOUNT_LOCKOUT_MINUTES,
-    ACTIVATION_TOKEN_EXPIRY_HOURS,
+    REGISTRATION_TOKEN_EXPIRY_HOURS,
     INVALID_CREDENTIALS_ERROR,
     ACCOUNT_NOT_ACTIVATED_ERROR,
-    INVALID_ACTIVATION_TOKEN_ERROR,
-    ACTIVATION_EMAIL_SENT_MESSAGE,
+    INVALID_REGISTRATION_TOKEN_ERROR,
+    REGISTRATION_EMAIL_SENT_MESSAGE,
+    resetExistingEmailRateTracker,
+    requestRegistrationEmail,
+    verifyRegistrationLinkToken,
+    completeRegistration,
+    authUser,
     getUserById,
     getUserByEmail,
-    createUser,
-    activateUser,
-    authUser,
     getNewUserAPIKey,
     revokeUserAPIKey,
+    revokeUserSessions,
     verifyUserPassword,
     authAPIUser,
-    revokeUserSessions,
-    deleteUser,
-    logout
+    logout,
+    deleteUser
 };

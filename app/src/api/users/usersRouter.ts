@@ -4,8 +4,9 @@ import userController from './userController';
 
 const router = express.Router();
 
-router.post('/', passwordResetLimiter, userController.createUser);
-router.get('/activate', userController.activateUser);
+router.post('/register-email', passwordResetLimiter, userController.requestRegistrationEmail);
+router.post('/verify-registration-token', userController.verifyRegistrationToken);
+router.post('/complete-registration', passwordResetLimiter, userController.completeRegistration);
 
 router.route('/me')
     .get(userController.getCurrentUser)
