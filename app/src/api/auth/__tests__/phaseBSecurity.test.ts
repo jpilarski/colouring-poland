@@ -1,3 +1,4 @@
+jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
 import { enforceAbsoluteSessionTimeout, SESSION_COOKIE_NAME } from '../../common/sessionConfig';
 import authController from '../authController';
 import userController from '../../users/userController';

@@ -1,3 +1,4 @@
+jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
 import { generateApiKey, generatePasswordResetToken, hashTokenSha256 } from '../../common/tokens';
 import * as userDataAccess from '../../dataAccess/user';
 import { transporter } from '../services/emailService';

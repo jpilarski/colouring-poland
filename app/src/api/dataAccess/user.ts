@@ -196,7 +196,7 @@ export async function consumeRegistrationTokenAndInsertUser(
     tokenHash: string,
     username: string,
     pass: string
-): Promise<{ user_id?: string; error?: string; conflict?: boolean; invalidToken?: boolean }> {
+): Promise<{ user_id?: string; email_domain?: string; error?: string; conflict?: boolean; invalidToken?: boolean }> {
     try {
         return await db.tx(async t => {
             const tokenRow = await t.oneOrNone<{ email: string }>(
@@ -236,7 +236,9 @@ export async function consumeRegistrationTokenAndInsertUser(
                 VALUES ($1::uuid, $2)`,
                 [userRow.user_id, userRow.pass]
             );
-            return { user_id: userRow.user_id };
+            const domainParts = tokenRow.email.trim().toLowerCase().split('@');
+            const emailDomain = domainParts.length === 2 ? domainParts[1] : undefined;
+            return { user_id: userRow.user_id, email_domain: emailDomain };
         });
     } catch (error: any) {
         console.error(
@@ -337,7 +339,7 @@ export async function selectUserById(id: string): Promise<UserProfileRow | undef
                 last_login_at,
                 password_last_changed
             FROM users
-            WHERE user_id = $1 AND NOT is_deleted`,
+            WHERE user_id = $1 AND NOT is_deleted AND is_active AND NOT is_blocked`,
             [id]
         );
         return row ?? undefined;
@@ -370,7 +372,7 @@ export async function updateUserAPIKey(id: string, apiKeyHash: string): Promise<
         const updated = await db.oneOrNone<{ user_id: string }>(
             `UPDATE users
             SET api_key = $2
-            WHERE user_id = $1::uuid AND NOT is_deleted
+            WHERE user_id = $1::uuid AND NOT is_deleted AND is_active AND NOT is_blocked
             RETURNING user_id`,
             [id, apiKeyHash]
         );
@@ -401,7 +403,7 @@ export async function clearUserAPIKey(id: string): Promise<{ success?: boolean; 
         const updated = await db.oneOrNone<{ user_id: string }>(
             `UPDATE users
             SET api_key = NULL
-            WHERE user_id = $1::uuid AND NOT is_deleted
+            WHERE user_id = $1::uuid AND NOT is_deleted AND is_active AND NOT is_blocked
             RETURNING user_id`,
             [id]
         );
@@ -415,13 +417,33 @@ export async function clearUserAPIKey(id: string): Promise<{ success?: boolean; 
 export async function selectUserIdByAPIKey(apiKeyHash: string): Promise<string | undefined> {
     try {
         const row = await db.oneOrNone<{ user_id: string }>(
-            `SELECT user_id FROM users WHERE api_key = $1 AND NOT is_deleted AND is_active`,
+            `SELECT user_id FROM users WHERE api_key = $1 AND NOT is_deleted AND is_active AND NOT is_blocked`,
             [apiKeyHash]
         );
         return row?.user_id;
     } catch (error: any) {
         console.error('Error in selectUserIdByAPIKey:', error?.code || 'UNKNOWN', error?.message || 'Unexpected error');
         return undefined;
+    }
+}
+
+export async function isUserActiveAndNotBlocked(userId: string): Promise<boolean> {
+    try {
+        const row = await db.oneOrNone<{ ok: boolean }>(
+            `SELECT EXISTS (
+                SELECT 1
+                FROM users
+                WHERE user_id = $1::uuid
+                  AND NOT is_deleted
+                  AND is_active
+                  AND NOT is_blocked
+            ) AS ok`,
+            [userId]
+        );
+        return Boolean(row?.ok);
+    } catch (error: any) {
+        console.error('Error in isUserActiveAndNotBlocked:', error?.code || 'UNKNOWN', error?.message || 'Unexpected error');
+        return false;
     }
 }
 
@@ -497,6 +519,7 @@ export async function peekPasswordResetTokenUserId(tokenHash: string): Promise<s
 export async function softDeleteUserById(id: string): Promise<{ success?: boolean; error?: string }> {
     try {
         const deletedRow = await db.tx(async t => {
+            await t.none(`SELECT set_config('app.audit_handled', 'true', true)`);
             const row = await t.oneOrNone<{ user_id: string }>(
                 `UPDATE users
                 SET
@@ -604,6 +627,7 @@ export async function updateUserPassword(
     maxHistoryCount: number = 5
 ): Promise<void> {
     await db.tx(async t => {
+        await t.none(`SELECT set_config('app.audit_handled', 'true', true)`);
         const updated = await t.oneOrNone<{ pass: string }>(
             `UPDATE users
             SET

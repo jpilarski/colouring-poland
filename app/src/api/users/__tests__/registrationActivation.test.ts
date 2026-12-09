@@ -1,3 +1,4 @@
+jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
 import { generateActivationToken, hashTokenSha256 } from '../../common/tokens';
 import * as userDataAccess from '../../dataAccess/user';
 import { transporter } from '../services/emailService';
@@ -190,7 +191,7 @@ describe('Two-Step Anti-Enumeration Registration (Stage 1 & Stage 2)', () => {
             password: 'ExamplePass2026!',
             acceptedTerms: true
         });
-        expect(conflictRes).toEqual({ error: 'Username already registered', statusCode: 409 });
+        expect(conflictRes).toMatchObject({ error: 'Username already registered', statusCode: 409, auditReason: 'duplicate' });
 
         mockedDA.consumeRegistrationTokenAndInsertUser.mockResolvedValueOnce({
             user_id: '00000000-0000-4000-8000-000000000020'

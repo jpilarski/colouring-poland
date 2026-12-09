@@ -1,3 +1,4 @@
+jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
 import { apiErrorHandler } from '../errorHandler';
 import { ApiUserError } from '../api';
 import { ConflictError, DatabaseError, InvalidOperationError, NotFoundError, UserError } from '../general';

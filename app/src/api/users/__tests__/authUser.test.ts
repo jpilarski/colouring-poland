@@ -1,3 +1,4 @@
+jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
 import {
     authUser,
     MAX_FAILED_LOGIN_ATTEMPTS,
@@ -47,9 +48,9 @@ describe('User Authentication & Brute-Force Protection (authUser)', () => {
     });
 
     it('rejects empty or non-string credentials without hitting the database', async () => {
-        expect(await authUser('', 'ExamplePass2026!')).toEqual({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401 });
-        expect(await authUser('test_user', '')).toEqual({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401 });
-        expect(await authUser(undefined as any, 'ExamplePass2026!')).toEqual({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401 });
+        expect(await authUser('', 'ExamplePass2026!')).toMatchObject({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401, auditEvent: 'AUTH_LOGIN_FAILED' });
+        expect(await authUser('test_user', '')).toMatchObject({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401, auditEvent: 'AUTH_LOGIN_FAILED' });
+        expect(await authUser(undefined as any, 'ExamplePass2026!')).toMatchObject({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401, auditEvent: 'AUTH_LOGIN_FAILED' });
 
         expect(mockedUserDA.selectUserAuthData).not.toHaveBeenCalled();
         expect(mockedUserDA.verifyDummyPassword).not.toHaveBeenCalled();
@@ -62,7 +63,7 @@ describe('User Authentication & Brute-Force Protection (authUser)', () => {
         const result = await authUser('nonexistent_user', 'WrongPass123!');
 
         expect(mockedUserDA.verifyDummyPassword).toHaveBeenCalledWith('WrongPass123!');
-        expect(result).toEqual({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401 });
+        expect(result).toMatchObject({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401, auditEvent: 'AUTH_LOGIN_FAILED' });
         expect(mockedUserDA.recordFailedLoginAttempt).not.toHaveBeenCalled();
         expect(mockedUserDA.recordSuccessfulLogin).not.toHaveBeenCalled();
     });
@@ -88,7 +89,7 @@ describe('User Authentication & Brute-Force Protection (authUser)', () => {
             MAX_FAILED_LOGIN_ATTEMPTS,
             ACCOUNT_LOCKOUT_MINUTES
         );
-        expect(result).toEqual({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401 });
+        expect(result).toMatchObject({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401, auditEvent: 'AUTH_LOGIN_FAILED' });
         expect(mockedUserDA.recordSuccessfulLogin).not.toHaveBeenCalled();
         expect(mockedUserDA.revokeAllUserSessions).not.toHaveBeenCalled();
     });
@@ -177,7 +178,7 @@ describe('User Authentication & Brute-Force Protection (authUser)', () => {
 
         const result = await authUser('test_user', 'ExamplePass2026!');
 
-        expect(result).toEqual({ error: ACCOUNT_NOT_ACTIVATED_ERROR, statusCode: 403 });
+        expect(result).toMatchObject({ error: ACCOUNT_NOT_ACTIVATED_ERROR, statusCode: 403, auditEvent: 'AUTH_LOGIN_LOCKED' });
         expect(mockedUserDA.recordSuccessfulLogin).not.toHaveBeenCalled();
     });
 
@@ -197,7 +198,7 @@ describe('User Authentication & Brute-Force Protection (authUser)', () => {
 
         const result = await authUser('test_user', 'WrongPass123!');
 
-        expect(result).toEqual({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401 });
+        expect(result).toMatchObject({ error: INVALID_CREDENTIALS_ERROR, statusCode: 401, auditEvent: 'AUTH_LOGIN_FAILED' });
     });
 
     it('blocks administratively blocked account with 403 after valid password without resetting attempts', async () => {

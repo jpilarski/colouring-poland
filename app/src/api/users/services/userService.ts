@@ -30,6 +30,7 @@ import {
     insertRegistrationToken,
     invalidateUserPasswordResetTokens,
     isPasswordInHistory,
+    isUserActiveAndNotBlocked,
     purgeExpiredRegistrationTokens,
     recordFailedLoginAttempt,
     recordSuccessfulLogin,
@@ -95,6 +96,9 @@ export interface AuthUserResult {
     statusCode?: number;
     retryAfterSeconds?: number;
     passwordExpired?: boolean;
+    auditEvent?: 'AUTH_LOGIN_FAILED' | 'AUTH_LOGIN_LOCKED' | 'AUTH_ACCOUNT_LOCKED_BRUTEFORCE';
+    auditUserId?: string;
+    auditDetails?: Record<string, unknown>;
 }
 
 export interface CompleteRegistrationInput {
@@ -106,8 +110,10 @@ export interface CompleteRegistrationInput {
 
 export interface CompleteRegistrationResult {
     user_id?: string;
+    email_domain?: string;
     error?: string;
     statusCode?: number;
+    auditReason?: 'invalid_token' | 'duplicate' | 'validation_failed';
 }
 
 function getFromAddress(): string {
@@ -253,7 +259,7 @@ async function verifyRegistrationLinkToken(rawToken: string): Promise<{ valid: b
 
 async function completeRegistration(input: CompleteRegistrationInput): Promise<CompleteRegistrationResult> {
     if (typeof input.token !== 'string' || input.token.trim().length === 0) {
-        return { error: INVALID_REGISTRATION_TOKEN_ERROR, statusCode: 400 };
+        return { error: INVALID_REGISTRATION_TOKEN_ERROR, statusCode: 400, auditReason: 'invalid_token' };
     }
     validateAcceptedTerms(input.acceptedTerms);
     validateUsername(input.username);
@@ -263,15 +269,15 @@ async function completeRegistration(input: CompleteRegistrationInput): Promise<C
     const tokenHash = hashTokenSha256(input.token.trim());
     const result = await consumeRegistrationTokenAndInsertUser(tokenHash, input.username, input.password);
     if (result.invalidToken) {
-        return { error: INVALID_REGISTRATION_TOKEN_ERROR, statusCode: 400 };
+        return { error: INVALID_REGISTRATION_TOKEN_ERROR, statusCode: 400, auditReason: 'invalid_token' };
     }
     if (result.conflict) {
-        return { error: result.error, statusCode: 409 };
+        return { error: result.error, statusCode: 409, auditReason: 'duplicate' };
     }
     if (result.error || !result.user_id) {
         return { error: result.error || 'Database error', statusCode: 500 };
     }
-    return { user_id: result.user_id };
+    return { user_id: result.user_id, email_domain: result.email_domain };
 }
 
 async function authUser(username: string, password: string): Promise<AuthUserResult> {
@@ -282,12 +288,22 @@ async function authUser(username: string, password: string): Promise<AuthUserRes
         password.length === 0 ||
         password.length > getPasswordPolicy().maxLength
     ) {
-        return { error: INVALID_CREDENTIALS_ERROR, statusCode: 401 };
+        return {
+            error: INVALID_CREDENTIALS_ERROR,
+            statusCode: 401,
+            auditEvent: 'AUTH_LOGIN_FAILED',
+            auditDetails: { reason: 'invalid_credentials' }
+        };
     }
     const user = await selectUserAuthData(username, password);
     if (user == undefined) {
         await verifyDummyPassword(password);
-        return { error: INVALID_CREDENTIALS_ERROR, statusCode: 401 };
+        return {
+            error: INVALID_CREDENTIALS_ERROR,
+            statusCode: 401,
+            auditEvent: 'AUTH_LOGIN_FAILED',
+            auditDetails: { reason: 'invalid_credentials' }
+        };
     }
     if (user.lockout_until != null) {
         const lockoutExpiresAt = new Date(user.lockout_until).getTime();
@@ -298,7 +314,10 @@ async function authUser(username: string, password: string): Promise<AuthUserRes
             return {
                 error: `Konto zostało tymczasowo zablokowane z powodu zbyt wielu nieudanych prób logowania. Spróbuj ponownie za ${remainingMinutes} min.`,
                 statusCode: 429,
-                retryAfterSeconds: remainingSeconds
+                retryAfterSeconds: remainingSeconds,
+                auditEvent: 'AUTH_LOGIN_LOCKED',
+                auditUserId: user.user_id,
+                auditDetails: { reason: 'lockout' }
             };
         }
     }
@@ -312,19 +331,37 @@ async function authUser(username: string, password: string): Promise<AuthUserRes
             return {
                 error: `Przekroczono limit ${maxAttempts} nieudanych prób logowania. Konto zostało zablokowane na ${lockoutMinutes} minut.`,
                 statusCode: 429,
-                retryAfterSeconds: lockoutMinutes * 60
+                retryAfterSeconds: lockoutMinutes * 60,
+                auditEvent: 'AUTH_ACCOUNT_LOCKED_BRUTEFORCE',
+                auditUserId: user.user_id,
+                auditDetails: { attempts: attemptState.failed_login_attempts, lockout_minutes: lockoutMinutes }
             };
         }
-        return { error: INVALID_CREDENTIALS_ERROR, statusCode: 401 };
+        return {
+            error: INVALID_CREDENTIALS_ERROR,
+            statusCode: 401,
+            auditEvent: 'AUTH_LOGIN_FAILED',
+            auditUserId: user.user_id,
+            auditDetails: { reason: 'invalid_password', attempts: attemptState.failed_login_attempts }
+        };
     }
     if (!user.is_active) {
-        return { error: ACCOUNT_NOT_ACTIVATED_ERROR, statusCode: 403 };
+        return {
+            error: ACCOUNT_NOT_ACTIVATED_ERROR,
+            statusCode: 403,
+            auditEvent: 'AUTH_LOGIN_LOCKED',
+            auditUserId: user.user_id,
+            auditDetails: { reason: 'inactive' }
+        };
     }
     if (user.is_blocked) {
         await revokeAllUserSessions(user.user_id);
         return {
             error: `Account temporarily blocked.${user.blocked_reason == undefined ? '' : ' Reason: ' + user.blocked_reason}`,
-            statusCode: 403
+            statusCode: 403,
+            auditEvent: 'AUTH_LOGIN_LOCKED',
+            auditUserId: user.user_id,
+            auditDetails: { reason: 'blocked', blocked_reason: user.blocked_reason ?? null }
         };
     }
     const maxAgeDays = getPasswordPolicy().maxAgeDays;
@@ -334,7 +371,10 @@ async function authUser(username: string, password: string): Promise<AuthUserRes
             return {
                 error: `Twoje hasło wygasło (minęło ponad ${maxAgeDays} dni). Użyj opcji „Nie pamiętasz loginu lub hasła?”, aby ustawić nowe hasło.`,
                 statusCode: 403,
-                passwordExpired: true
+                passwordExpired: true,
+                auditEvent: 'AUTH_LOGIN_FAILED',
+                auditUserId: user.user_id,
+                auditDetails: { reason: 'password_expired' }
             };
         }
     }
@@ -365,6 +405,13 @@ async function getNewUserAPIKey(id: string): Promise<{ api_key?: string; error?:
         return { error: updated.error };
     }
     return { api_key: rawApiKey };
+}
+
+async function isActiveSessionUser(userId: string): Promise<boolean> {
+    if (typeof userId !== 'string' || userId.trim().length === 0) {
+        return false;
+    }
+    return isUserActiveAndNotBlocked(userId);
 }
 
 async function authAPIUser(apiKey: string): Promise<string | undefined> {
@@ -482,6 +529,7 @@ export {
     revokeUserSessions,
     changeUserPassword,
     verifyUserPassword,
+    isActiveSessionUser,
     authAPIUser,
     logout,
     deleteUser

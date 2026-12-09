@@ -1,6 +1,8 @@
 import express from 'express';
 
 import asyncController from '../common/asyncController';
+import { AUDIT_EVENTS } from '../common/auditEvents';
+import { logAuditEvent } from '../common/auditLogger';
 import { setNoStoreHeaders } from '../common/securityHeadersConfig';
 import {
     createSessionCookieClearOptions,
@@ -23,6 +25,11 @@ const requestRegistrationEmail = asyncController(async (req: express.Request, re
     const confirmEmail = req.body?.confirm_email;
 
     if (typeof email !== 'string' || email.trim().length === 0) {
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.ACCOUNT_REGISTER_REJECTED,
+            req,
+            details: { reason: 'validation_failed' }
+        });
         return res.status(400).send({ error: 'Adres e-mail jest wymagany.' });
     }
 
@@ -30,6 +37,11 @@ const requestRegistrationEmail = asyncController(async (req: express.Request, re
         typeof confirmEmail !== 'string' ||
         normalizeEmail(email) !== normalizeEmail(confirmEmail)
     ) {
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.ACCOUNT_REGISTER_REJECTED,
+            req,
+            details: { reason: 'validation_failed' }
+        });
         return res.status(400).send({ error: 'Podane adresy e-mail nie są identyczne.' });
     }
 
@@ -39,6 +51,12 @@ const requestRegistrationEmail = asyncController(async (req: express.Request, re
         return res.status(202).send(result);
     } catch (err: any) {
         if (err instanceof ValidationError) {
+            const isDomainError = typeof err.message === 'string' && err.message.toLowerCase().includes('domen');
+            void logAuditEvent({
+                eventType: AUDIT_EVENTS.ACCOUNT_REGISTER_REJECTED,
+                req,
+                details: { reason: isDomainError ? 'disallowed_domain' : 'validation_failed' }
+            });
             return res.status(400).send({ error: err.message });
         }
         console.error('Error in requestRegistrationEmail:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
@@ -52,6 +70,11 @@ const verifyRegistrationToken = asyncController(async (req: express.Request, res
     const rawToken = typeof req.body?.token === 'string' ? req.body.token : '';
     const result = await userService.verifyRegistrationLinkToken(rawToken);
     if (!result.valid) {
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.ACCOUNT_ACTIVATION_FAILED,
+            req,
+            details: { reason: 'invalid_or_expired_token' }
+        });
         return res.status(400).send({ valid: false, error: result.error });
     }
     return res.status(200).send({ valid: true });
@@ -73,14 +96,43 @@ const completeRegistration = asyncController(async (req: express.Request, res: e
         });
 
         if (result.error) {
+            if (result.auditReason === 'invalid_token') {
+                void logAuditEvent({
+                    eventType: AUDIT_EVENTS.ACCOUNT_ACTIVATION_FAILED,
+                    req,
+                    details: { reason: 'invalid_or_expired_token' }
+                });
+            } else if (result.auditReason === 'duplicate') {
+                void logAuditEvent({
+                    eventType: AUDIT_EVENTS.ACCOUNT_REGISTER_REJECTED,
+                    req,
+                    details: { reason: 'duplicate' }
+                });
+            }
             return res.status(result.statusCode ?? 400).send({ error: result.error });
         }
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.ACCOUNT_REGISTER_CREATED,
+            userId: result.user_id ?? null,
+            req,
+            details: result.email_domain ? { email_domain: result.email_domain } : undefined
+        });
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.ACCOUNT_ACTIVATED,
+            userId: result.user_id ?? null,
+            req
+        });
         return res.status(201).send({
             success: true,
             message: 'Konto zostało utworzone. Możesz się teraz zalogować.'
         });
     } catch (err: any) {
         if (err instanceof ValidationError) {
+            void logAuditEvent({
+                eventType: AUDIT_EVENTS.ACCOUNT_REGISTER_REJECTED,
+                req,
+                details: { reason: 'validation_failed' }
+            });
             return res.status(400).send({ error: err.message });
         }
         console.error('Error in completeRegistration:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
@@ -131,6 +183,11 @@ const getCurrentUser = asyncController(async (req: express.Request, res: express
 const deleteCurrentUser = asyncController(async (req: express.Request, res: express.Response) => {
     setNoStoreHeaders(res);
     if (!req.session.user_id) {
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.SECURITY_UNAUTHORIZED_ACCESS,
+            req,
+            details: { method: req.method, path: '/api/users/me' }
+        });
         return res.status(401).send({ error: 'Must be logged in' });
     }
     const password = req.body?.password;
@@ -164,6 +221,11 @@ const deleteCurrentUser = asyncController(async (req: express.Request, res: expr
             return res.status(500).send({ error: result.error });
         }
 
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.ACCOUNT_SELF_DELETED,
+            userId,
+            req
+        });
         await userService.logout(req.session);
         res.clearCookie(
             SESSION_COOKIE_NAME,
@@ -184,6 +246,10 @@ const resetPassword = asyncController(async function (req: express.Request, res:
 
     if (req.body.email != undefined) {
         const origin = getWebAppOrigin();
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.ACCOUNT_PASSWORD_RESET_REQUESTED,
+            req
+        });
         void passwordResetService.sendPasswordResetToken(req.body.email, origin).catch(err => {
             console.error(
                 'Error sending password reset email:',
@@ -202,6 +268,11 @@ const resetPassword = asyncController(async function (req: express.Request, res:
             resetUserId = await passwordResetService.resetPassword(req.body.token, req.body.password);
         } catch (err) {
             if (err instanceof TokenVerificationError) {
+                void logAuditEvent({
+                    eventType: AUDIT_EVENTS.ACCOUNT_PASSWORD_RESET_FAILED,
+                    req,
+                    details: { reason: 'invalid_or_expired_token' }
+                });
                 return res.status(400).send({ error: 'Could not verify token' });
             } else if (err instanceof ValidationError) {
                 return res.status(400).send({ error: err.message });
@@ -209,6 +280,13 @@ const resetPassword = asyncController(async function (req: express.Request, res:
 
             throw err;
         }
+
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.ACCOUNT_PASSWORD_RESET_COMPLETED,
+            userId: resetUserId,
+            req,
+            details: { flow: 'token_reset' }
+        });
 
         if (req.session.user_id && req.session.user_id === resetUserId) {
             await userService.logout(req.session).catch(err => {
@@ -231,6 +309,11 @@ const resetPassword = asyncController(async function (req: express.Request, res:
 const logoutAllDevices = asyncController(async (req: express.Request, res: express.Response) => {
     setNoStoreHeaders(res);
     if (!req.session.user_id) {
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.SECURITY_UNAUTHORIZED_ACCESS,
+            req,
+            details: { method: req.method, path: '/api/users/me/logout-all' }
+        });
         return res.status(401).send({ error: 'Must be logged in' });
     }
     try {
@@ -241,6 +324,12 @@ const logoutAllDevices = asyncController(async (req: express.Request, res: expre
             SESSION_COOKIE_NAME,
             createSessionCookieClearOptions(isProductionEnvironment(req.app?.get('env')))
         );
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.AUTH_LOGOUT,
+            userId,
+            req,
+            details: { scope: 'all_devices' }
+        });
         return res.status(200).send({ success: true });
     } catch (err: any) {
         console.error('Error in logoutAllDevices:', err?.code || 'UNKNOWN', err?.message || 'Unexpected error');
@@ -251,6 +340,11 @@ const logoutAllDevices = asyncController(async (req: express.Request, res: expre
 const revokeApiKey = asyncController(async (req: express.Request, res: express.Response) => {
     setNoStoreHeaders(res);
     if (!req.session.user_id) {
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.SECURITY_UNAUTHORIZED_ACCESS,
+            req,
+            details: { method: req.method, path: '/api/users/me/api-key' }
+        });
         return res.status(401).send({ error: 'Must be logged in' });
     }
     try {
@@ -288,6 +382,11 @@ function regenerateSessionForUser(req: express.Request, userId: string): Promise
 const changeCurrentUserPassword = asyncController(async (req: express.Request, res: express.Response) => {
     setNoStoreHeaders(res);
     if (!req.session.user_id) {
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.SECURITY_UNAUTHORIZED_ACCESS,
+            req,
+            details: { method: req.method, path: '/api/users/me/password' }
+        });
         return res.status(401).send({ error: 'Must be logged in' });
     }
     const userId = req.session.user_id;
@@ -301,6 +400,12 @@ const changeCurrentUserPassword = asyncController(async (req: express.Request, r
         if (result.error) {
             return res.status(result.statusCode ?? 400).send({ error: result.error });
         }
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.ACCOUNT_PASSWORD_RESET_COMPLETED,
+            userId,
+            req,
+            details: { flow: 'authenticated_change' }
+        });
         await regenerateSessionForUser(req, userId);
         return res.status(200).send({
             success: true,

@@ -1,3 +1,4 @@
+jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
 import {
     assertPasswordNotCompromised,
     COMPROMISED_PASSWORD_ERROR,
