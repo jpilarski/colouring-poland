@@ -81,7 +81,7 @@ export const Login: React.FC = () => {
                         <label htmlFor="show_password" className="form-check-label">Show password?</label>
                     </div>
 
-                    <Link to="/forgotten-password.html">Forgotten password?</Link>
+                    <Link to="/forgotten-password.html">Nie pamiętasz loginu lub hasła?</Link>
 
                     <div className="buttons-container with-space">
                         <input type="submit" disabled={isLoading} value="Log In" className="btn btn-primary" />

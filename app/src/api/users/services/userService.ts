@@ -8,6 +8,7 @@ import {
     deleteRegistrationTokenByHash,
     activateUserByRegistrationToken,
     deleteUnactivatedUserById,
+    invalidateUserPasswordResetTokens,
     selectUserAuthData,
     verifyDummyPassword,
     recordFailedLoginAttempt,
@@ -209,6 +210,13 @@ async function authUser(username: string, password: string): Promise<AuthUserRes
         };
     }
     await recordSuccessfulLogin(user.user_id);
+    await Promise.resolve(invalidateUserPasswordResetTokens(user.user_id)).catch(err => {
+        console.error(
+            'Error invalidating password reset tokens on login:',
+            err?.code || 'UNKNOWN',
+            err?.message || 'Unexpected error'
+        );
+    });
     return { user_id: user.user_id };
 }
 

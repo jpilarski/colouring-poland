@@ -32,6 +32,7 @@ export interface UserEmailRow {
     user_id: string;
     username: string;
     email: string;
+    blocked_reason?: string | null;
 }
 
 export async function insertUser(
@@ -310,9 +311,12 @@ export async function selectUserById(id: string): Promise<UserProfileRow | undef
 export async function selectUserByEmail(email: string): Promise<UserEmailRow | undefined> {
     try {
         const row = await db.oneOrNone<UserEmailRow>(
-            `SELECT user_id, username, email
+            `SELECT user_id, username, email, blocked_reason
             FROM users
-            WHERE lower(email) = lower(trim($1)) AND NOT is_deleted`,
+            WHERE lower(email) = lower(trim($1))
+              AND NOT is_deleted
+              AND is_active
+              AND (NOT is_blocked OR blocked_reason = 'inactivity_over_1_year')`,
             [email]
         );
         return row ?? undefined;
@@ -425,6 +429,27 @@ export async function softDeleteUserById(id: string): Promise<{ success?: boolea
     }
 }
 
+export async function hasRecentPasswordResetToken(
+    userId: string,
+    ttlHours: number,
+    cooldownSeconds: number
+): Promise<boolean> {
+    if (cooldownSeconds <= 0) {
+        return false;
+    }
+    const row = await db.one<{ has_recent: boolean }>(
+        `SELECT EXISTS (
+            SELECT 1
+            FROM user_password_reset_tokens
+            WHERE user_id = $1::uuid
+              AND NOT used
+              AND expires_on > now() + make_interval(hours => $2) - make_interval(secs => $3)
+        ) AS has_recent`,
+        [userId, ttlHours, cooldownSeconds]
+    );
+    return Boolean(row.has_recent);
+}
+
 export async function invalidateUserPasswordResetTokens(userId: string): Promise<number> {
     const result = await db.result(
         `UPDATE user_password_reset_tokens
@@ -481,7 +506,19 @@ export async function updateUserPassword(userId: string, newPassword: string): P
             pass = crypt($1, gen_salt('bf', 10)),
             password_last_changed = now(),
             failed_login_attempts = 0,
-            lockout_until = NULL
+            lockout_until = NULL,
+            is_blocked = CASE
+                WHEN blocked_reason = 'inactivity_over_1_year' THEN false
+                ELSE is_blocked
+            END,
+            blocked_on = CASE
+                WHEN blocked_reason = 'inactivity_over_1_year' THEN NULL
+                ELSE blocked_on
+            END,
+            blocked_reason = CASE
+                WHEN blocked_reason = 'inactivity_over_1_year' THEN NULL
+                ELSE blocked_reason
+            END
         WHERE user_id = $2::uuid`,
         [newPassword, userId]
     );

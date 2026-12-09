@@ -23,6 +23,9 @@ export const PasswordReset: React.FC<RouteComponentProps> & { tokenMissingMessag
             setError(TOKEN_MISSING_MESSAGE);
         } else {
             setToken(queryToken);
+            if (typeof window !== 'undefined' && window.history?.replaceState) {
+                window.history.replaceState(null, '', window.location.pathname);
+            }
         }
     }, [props.location.search]);
 

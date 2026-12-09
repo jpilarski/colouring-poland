@@ -1,4 +1,5 @@
 import React, { useState, FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 
 import ErrorBox from '../../../components/error-box';
 import InfoBox from '../../../components/info-box';
@@ -14,11 +15,13 @@ export const ForgottenPassword: React.FC = () => {
 
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault();
+        if (isLoading || success) {
+            return;
+        }
         setError(undefined);
-        setSuccess(false);
         setIsLoading(true);
 
-        const emailSent = email;
+        const emailSent = email.trim();
         try {
             const data = await authApi.requestPasswordReset(emailSent);
 
@@ -38,40 +41,66 @@ export const ForgottenPassword: React.FC = () => {
         }
     };
 
+    const handleResetForm = () => {
+        setSuccess(false);
+        setError(undefined);
+        setEmail('');
+        setEmailUsed('');
+    };
+
     return (
         <article>
             <section className="main-col">
-                <h1 className="h2">Forgotten password</h1>
-                <p>Please provide the e-mail address associated with your account. A password reset link will be sent to your mailbox.</p>
+                <h1 className="h2">Nie pamiętasz loginu lub hasła?</h1>
                 {error && <ErrorBox msg={error} />}
-                <InfoBox msg="">
-                    {success ?
-                        `If the email address is registered on Colouring ${config.cityName}, a password reset link will be sent to ${emailUsed}. Please check your inbox.` :
-                        null
-                    }
-                </InfoBox>
-                <form onSubmit={handleSubmit}>
-                    <label htmlFor="email">E-mail</label>
-                    <input
-                        name="email"
-                        id="email"
-                        className="form-control"
-                        type="email"
-                        placeholder="Your e-mail address"
-                        required
-                        value={email}
-                        onChange={e => setEmail(e.target.value)}
-                    />
-
-                    <div className="buttons-container">
-                        <input
-                            type="submit"
-                            value="Request password reset"
-                            className="btn btn-primary"
-                            disabled={isLoading}
+                {success ? (
+                    <div>
+                        <InfoBox
+                            msg={`Jeśli adres ${emailUsed} jest powiązany z aktywnym kontem w Colouring ${config.cityName}, wysłaliśmy na niego wiadomość z przypomnieniem loginu oraz linkiem do ustawienia nowego hasła. Sprawdź skrzynkę odbiorczą (oraz folder Spam).`}
                         />
+                        <div className="buttons-container with-space">
+                            <Link to="/login.html" className="btn btn-primary">
+                                Powrót do logowania
+                            </Link>
+                            <button
+                                type="button"
+                                className="btn btn-outline-secondary"
+                                onClick={handleResetForm}
+                            >
+                                Literówka w adresie? Spróbuj ponownie
+                            </button>
+                        </div>
                     </div>
-                </form>
+                ) : (
+                    <>
+                        <p>
+                            Podaj adres e-mail powiązany z Twoim kontem. Wyślemy na niego przypomnienie Twojego loginu oraz link do ustawienia nowego hasła.
+                        </p>
+                        <form onSubmit={handleSubmit}>
+                            <label htmlFor="email">E-mail</label>
+                            <input
+                                name="email"
+                                id="email"
+                                className="form-control"
+                                type="email"
+                                placeholder="Twój adres e-mail"
+                                required
+                                maxLength={254}
+                                value={email}
+                                onChange={e => setEmail(e.target.value)}
+                            />
+
+                            <div className="buttons-container">
+                                <input
+                                    type="submit"
+                                    value={isLoading ? 'Wysyłanie...' : 'Wyślij link i przypomnienie loginu'}
+                                    className="btn btn-primary"
+                                    disabled={isLoading}
+                                />
+                            </div>
+                        </form>
+                    </>
+                )}
             </section>
         </article>
     );

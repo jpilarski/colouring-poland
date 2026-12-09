@@ -161,6 +161,7 @@ describe('User Authentication & Brute-Force Protection (authUser)', () => {
         const result = await authUser('test_user', 'ExamplePass2026!');
 
         expect(mockedUserDA.recordSuccessfulLogin).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001');
+        expect(mockedUserDA.invalidateUserPasswordResetTokens).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001');
         expect(result).toEqual({ user_id: '00000000-0000-4000-8000-000000000001' });
     });
 

@@ -27,6 +27,7 @@ jest.mock('../../dataAccess/user', () => ({
     selectUserIdByAPIKey: jest.fn(),
     revokeAllUserSessions: jest.fn(),
     softDeleteUserById: jest.fn(),
+    hasRecentPasswordResetToken: jest.fn(),
     invalidateUserPasswordResetTokens: jest.fn(),
     insertPasswordResetToken: jest.fn(),
     consumePasswordResetToken: jest.fn(),
@@ -112,6 +113,7 @@ describe('SHA-256 Hashing for API Keys and Password Reset Tokens', () => {
             username: 'test_user',
             email: 'user@example.com'
         });
+        mockedDA.hasRecentPasswordResetToken.mockResolvedValue(false);
         mockedDA.invalidateUserPasswordResetTokens.mockResolvedValue(1);
         mockedDA.insertPasswordResetToken.mockResolvedValue(undefined);
         mockedSendMail.mockResolvedValue(undefined);
@@ -119,6 +121,7 @@ describe('SHA-256 Hashing for API Keys and Password Reset Tokens', () => {
         await sendPasswordResetToken('user@example.com', 'https://example.org');
 
         expect(mockedDA.purgeExpiredPasswordResetTokens).toHaveBeenCalledTimes(1);
+        expect(mockedDA.hasRecentPasswordResetToken).toHaveBeenCalledTimes(1);
         expect(mockedDA.invalidateUserPasswordResetTokens).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001');
         const [savedUserId, savedTokenHash] = mockedDA.insertPasswordResetToken.mock.calls[0];
         expect(savedUserId).toBe('00000000-0000-4000-8000-000000000001');
@@ -128,10 +131,48 @@ describe('SHA-256 Hashing for API Keys and Password Reset Tokens', () => {
         expect(sentMail.from).toBe('no-reply@example.org');
         expect(sentMail.from).not.toContain('colouring.london');
         const mailText: string = sentMail.text;
+        expect(mailText).toContain('Twój login (nazwa użytkownika): test_user');
+        expect(mailText).toContain('nie musisz zmieniać hasła');
         const tokenMatch = mailText.match(/\?token=([0-9a-f]{64})/);
         expect(tokenMatch).not.toBeNull();
         expect(tokenMatch![1]).not.toBe(savedTokenHash);
         expect(hashTokenSha256(tokenMatch![1])).toBe(savedTokenHash);
+    });
+
+    it('skips sending duplicate password reset email during server-side cooldown without invalidating active token', async () => {
+        mockedDA.purgeExpiredPasswordResetTokens.mockResolvedValue(0);
+        mockedDA.selectUserByEmail.mockResolvedValue({
+            user_id: '00000000-0000-4000-8000-000000000001',
+            username: 'test_user',
+            email: 'user@example.com'
+        });
+        mockedDA.hasRecentPasswordResetToken.mockResolvedValue(true);
+
+        await sendPasswordResetToken('user@example.com', 'https://example.org');
+
+        expect(mockedDA.invalidateUserPasswordResetTokens).not.toHaveBeenCalled();
+        expect(mockedDA.insertPasswordResetToken).not.toHaveBeenCalled();
+        expect(mockedSendMail).not.toHaveBeenCalled();
+    });
+
+    it('includes inactivity unblock guidance in reset email when account is blocked for inactivity_over_1_year', async () => {
+        mockedDA.purgeExpiredPasswordResetTokens.mockResolvedValue(0);
+        mockedDA.selectUserByEmail.mockResolvedValue({
+            user_id: '00000000-0000-4000-8000-000000000002',
+            username: 'inactive_user',
+            email: 'inactive@example.com',
+            blocked_reason: 'inactivity_over_1_year'
+        });
+        mockedDA.hasRecentPasswordResetToken.mockResolvedValue(false);
+        mockedDA.invalidateUserPasswordResetTokens.mockResolvedValue(0);
+        mockedDA.insertPasswordResetToken.mockResolvedValue(undefined);
+        mockedSendMail.mockResolvedValue(undefined);
+
+        await sendPasswordResetToken('inactive@example.com', 'https://example.org');
+
+        const mailText: string = mockedSendMail.mock.calls[0][0].text;
+        expect(mailText).toContain('Twój login (nazwa użytkownika): inactive_user');
+        expect(mailText).toContain('zablokowane z powodu długiej nieaktywności');
     });
 
     it('throws when MAIL_FROM is missing or placeholder tbd during password reset email dispatch', async () => {
@@ -141,6 +182,7 @@ describe('SHA-256 Hashing for API Keys and Password Reset Tokens', () => {
             username: 'test_user',
             email: 'user@example.com'
         });
+        mockedDA.hasRecentPasswordResetToken.mockResolvedValue(false);
         mockedDA.invalidateUserPasswordResetTokens.mockResolvedValue(0);
         mockedDA.insertPasswordResetToken.mockResolvedValue(undefined);
 
