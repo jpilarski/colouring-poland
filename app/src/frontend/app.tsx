@@ -14,7 +14,6 @@ import {
     DataAccuracyPage,
     DataExtracts,
     LeaderboardPage,
-    OrdnanceSurveyLicencePage,
     PrivacyPolicyPage,
     NotFound
 } from './features/pages';
@@ -71,7 +70,6 @@ export const App: React.FC<AppProps> = props => {
                     <AuthRoute exact path="/complete-signup.html" component={CompleteSignUp} />
                     <PrivateRoute exact path="/my-account.html" component={MyAccountPage} />
                     <Route exact path="/privacy-policy.html" component={PrivacyPolicyPage} />
-                    <Route exact path="/ordnance-survey-licence.html" component={OrdnanceSurveyLicencePage} />
                     <Route exact path="/data-accuracy.html" component={DataAccuracyPage} />
                     <Route exact path="/data-extracts.html" component={DataExtracts} />
                     <Route exact path="/contact.html" component={ContactPage} />

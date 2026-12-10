@@ -67,7 +67,7 @@ export const categoriesConfig: { [key in Category]: CategoryDefinition } = {
     [Category.ConstructionDesign]: {
         slug: 'construction-design',
         name: 'Konstrukcja, detal, forma',
-        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#6-size',
+        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#5-construction',
         intro: '',
     },
     [Category.AgeHistory]: {
@@ -79,33 +79,33 @@ export const categoriesConfig: { [key in Category]: CategoryDefinition } = {
     [Category.PlanningConservation]: {
         slug: 'planning-conservation',
         name: 'Planowanie',
-        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#5-construction',
+        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#9-planning',
         intro: '',
     },
     [Category.RetrofitCondition]: {
         slug: 'retrofit-condition',
         name: 'Zrównoważona adaptacyjność',
-        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#7-street-context',
+        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#11-resilience',
         intro: '',
     },
     [Category.EnergyPerformance]: {
         slug: 'energy-performance',
         name: 'Energy Performance & Systems',
-        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#8-team',
+        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#10-energy-performance',
         intro: 'This section provides open data on the energy performance of the building.',
         inactive: true,
     },
     [Category.WaterGreenInfrastructure]: {
         slug: 'water-green-infrastructure',
         name: 'Green/Water Infrastructure Context',
-        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#10-energy-performance',
+        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#7-street-context',
         intro: "This section provides open data on the building's water supply and any green infrastructure.",
         inactive: true,
     },
     [Category.UrbanInfrastructure]: {
         slug: 'urban-infrastructure',
         name: 'Urban Infrastructure Context',
-        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#9-planning',
+        aboutUrl: 'https://github.com/colouring-cities/manual/wiki/E1.--DATA#7-street-context',
         intro: 'This section provides open data on the surroundings of the building.',
         inactive: true,
     },

@@ -4,14 +4,12 @@
     "projectBlurb": "Colouring Poland is part of Colouring Cities.",
     "githubURL": "https://github.com/jpilarski/colouring-poland",
     "manualURL": "https://github.com/colouring-cities/manual/wiki",
-    "privacyStatement": "Colouring Poland - ask PUT about data & privacy",
+    "privacyStatement": "Informacje o przetwarzaniu danych osobowych dostępne są w Polityce Prywatności serwisu Colouring Poland.",
     "initialMapPosition": [
         52.4064,
         16.9252
     ],
     "initialZoomLevel": 16,
-    "postcode": "Postcode",
-    "energy_rating": "Energy rating",
     "bbox": [
         1560000,
         6270000,
@@ -19,5 +17,5 @@
         7350000
     ],
     "basemapTileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-    "baseAttribution": ""
+    "baseAttribution": "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"
 }

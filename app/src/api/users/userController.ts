@@ -199,8 +199,6 @@ const deleteCurrentUser = asyncController(async (req: express.Request, res: expr
     if (!passwordValid) {
         return res.status(401).send({ error: 'Niepoprawne hasło.' });
     }
-    console.log(`Deleting user ${userId}`);
-
     try {
         const result = await userService.deleteUser(userId);
         if (result.error) {

@@ -21,8 +21,6 @@ export async function selectLeadersWithTimeLimit(timeLimit: number, numberLimit:
             FROM logs
             JOIN users ON logs.user_id = users.user_id
             WHERE CURRENT_TIMESTAMP::DATE - logs.log_timestamp::DATE <= $1
-                AND NOT (users.username = 'casa_friendly_robot')
-                AND NOT (users.username = 'colouringlondon')
             GROUP BY logs.user_id
             ORDER BY number_edits DESC
             LIMIT $2`,
@@ -46,8 +44,6 @@ export async function selectLeadersAllTime(numberLimit: number): Promise<Leaderb
                 ${PSEUDONYM_SQL}
             FROM logs
             JOIN users ON logs.user_id = users.user_id
-            WHERE NOT (users.username = 'casa_friendly_robot')
-                AND NOT (users.username = 'colouringlondon')
             GROUP BY logs.user_id
             ORDER BY number_edits DESC
             LIMIT $1`,

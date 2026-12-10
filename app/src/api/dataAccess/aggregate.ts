@@ -16,8 +16,8 @@ export async function aggregateCountTrue(buildingId: number, attributeName: stri
         const { agg } = await (t || db).one(query);
 
         return agg;
-    } catch (error) {
-        throw new DatabaseError(error);
+    } catch (error: any) {
+        throw new DatabaseError(error?.message);
     }
 }
 
@@ -30,8 +30,8 @@ export async function aggregateCountSubmissions(buildingId: number, attributeNam
         const { agg } = await (t || db).one(query);
 
         return agg;
-    } catch (error) {
-        throw new DatabaseError(error);
+    } catch (error: any) {
+        throw new DatabaseError(error?.message);
     }
 }
 
@@ -44,8 +44,8 @@ export async function aggregateCountTotal(buildingId: number, attributeName: str
         const { agg } = await (t || db).one(query);
 
         return agg;
-    } catch (error) {
-        throw new DatabaseError(error);
+    } catch (error: any) {
+        throw new DatabaseError(error?.message);
     }
 }
 
@@ -58,8 +58,8 @@ export async function aggregateCountAverage(buildingId: number, attributeName: s
         const { agg } = await (t || db).one(query);
 
         return agg;
-    } catch (error) {
-        throw new DatabaseError(error);
+    } catch (error: any) {
+        throw new DatabaseError(error?.message);
     }
 }
 

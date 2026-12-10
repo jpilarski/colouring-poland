@@ -1,34 +1,53 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 
 import { ccConfig } from '../../config/ccConfig';
 
 const ContactPage = () => (
     <article>
         <section className="main-col">
-            <h1 className="h2">
-                Contact
-            </h1>
-            <p> Colouring Cities has been designed as a sustainable, low-cost model for knowledge exchange/open data platforms able to be reproduced by other towns and cities using our open platform code.</p>
-
-            <p> It is being developed by a small, dedicated team at The Alan Turing Institute. We are unable to answer individual queries but welcome constructive comments on how to improve the site, and on other types of data and new features you might like to see.</p>
-
-            <p> You can send us comments or ask questions on our discussion threads at <a href={ccConfig.githubURL + "/discussions"}>{ccConfig.githubURL + "/discussions"}</a>.</p>
-
-            <p> To view our technical site and platform code please visit Github at: <a href={ccConfig.githubURL}>{ccConfig.githubURL}</a>.</p>
-
-            <p>For press enquiries please contact <a href="https://www.turing.ac.uk/contact-us/press-office">The Alan Turing Institute press office</a>.</p>
-
+            <h1 className="h2">Kontakt i informacje o projekcie</h1>
             <p>
-                If you capture images from the maps on Colouring Cities, please credit our
-                contributors (who collected the data) and Ordnance Survey
-                (who provided the basemaps and building geometries) as follows:
+                <strong>Colouring Poland</strong> to otwarta, niekomercyjna platforma badawcza i edukacyjna
+                gromadząca dane przestrzenne o budynkach w Polsce. Projekt realizowany jest we współpracy
+                środowiska akademickiego i instytucji partnerskich w ramach międzynarodowego konsorcjum{' '}
+                <a href="https://colouringcities.org/">Colouring Cities Research Programme (CCRP)</a>.
             </p>
-            <p><code>
-                Colouring Cities - Building attribute data is © Colouring Cities contributors. Maps contain OS data © Crown copyright: OS Maps baselayers and building outlines.
-            </code></p>
-            <hr />
+
+            <h2 className="h3">Kod źródłowy i zgłoszenia techniczne</h2>
             <p>
-                <img className="d-block mx-auto" src="images/logo-cc.jpg"></img>
+                Kod źródłowy platformy udostępniany jest na otwartej licencji GNU GPL-3.0 w repozytorium GitHub:{' '}
+                <a href={ccConfig.githubURL}>{ccConfig.githubURL}</a>.
+            </p>
+            <p>
+                Uwagi merytoryczne, propozycje rozwoju oraz błędy techniczne można zgłaszać w sekcji dyskusji:{' '}
+                <a href={ccConfig.githubURL + '/discussions'}>{ccConfig.githubURL + '/discussions'}</a>.
+            </p>
+
+            <h2 className="h3">Atrybucja danych i map</h2>
+            <p>
+                Wykorzystując zrzuty mapy lub dane z platformy Colouring Poland w publikacjach, opracowaniach
+                lub materiałach dydaktycznych, prosimy o podanie źródła:
+            </p>
+            <p>
+                <code>
+                    Colouring Poland – dane o atrybutach budynków: © Współtwórcy Colouring Poland (ODbL).
+                    Podkład mapowy: © OpenStreetMap contributors.
+                </code>
+            </p>
+
+            <h2 className="h3">Zgłaszanie incydentów bezpieczeństwa i sprawy prywatności</h2>
+            <p>
+                Podejrzenia incydentów bezpieczeństwa (np. nieuprawniony dostęp, phishing, nietypowe błędy)
+                prosimy zgłaszać niezwłocznie przez system{' '}
+                <a href="https://pomoc.put.poznan.pl">pomoc.put.poznan.pl</a>, mailowo na{' '}
+                <a href="mailto:pomoc@put.poznan.pl">pomoc@put.poznan.pl</a> lub telefonicznie pod numerem{' '}
+                <a href="tel:+48616636111">61 663 6111</a>.
+            </p>
+            <p>
+                Szczegółowe informacje dotyczące przetwarzania danych osobowych, plików cookies oraz praw
+                użytkowników znajdują się na stronie{' '}
+                <Link to="/privacy-policy.html">Polityki Prywatności</Link>.
             </p>
         </section>
     </article>

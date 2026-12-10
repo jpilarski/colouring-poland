@@ -5,12 +5,18 @@ import { ccConfig as config } from '../../config/ccConfig';
 const DataAccuracyPage = () => (
     <article>
         <section className="main-col">
-            <h1 className="h2">Data Accuracy Agreement</h1>
+            <h1 className="h2">Zasady dokładności i wykorzystywania danych</h1>
             <p>
-                Colouring {config.cityName} data are provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, accuracy, fitness for a particular purpose and non-infringement. In no event shall the Alan Turing Institute be liable for any reliance that you place on or how you use the data nor any claim, damages or other liability, whether in an action of contract, tort or otherwise, arising from, out of or in connection with the data or the use or other dealings in the data.
+                Dane udostępniane w serwisie Colouring {config.cityName} prezentowane są w stanie „takim, w jakim
+                się znajdują” (<em>as is</em>), bez jakiejkolwiek gwarancji ich kompletności, aktualności ani
+                przydatności do określonego celu. Zespół projektu oraz instytucje partnerskie nie ponoszą
+                odpowiedzialności za decyzje podejmowane na podstawie udostępnianych danych.
             </p>
             <p>
-                Colouring {config.cityName} data are crowdsourced from multiple sources and may contain errors. Though we cannot comment on data accuracy, we try to include as many features as possible to help users assess their reliability and suitability for specific types of use (be this a school project or scientific paper). As information on sources is very important, contributors are asked to add these, and to verify data, wherever possible.
+                Zbiór łączy otwarte rejestry przestrzenne (w szczególności dane referencyjne o lokalizacji,
+                użytkowaniu i planowaniu) z informacjami wprowadzanymi i weryfikowanymi w terenie przez
+                uprawnionych użytkowników. Zachęcamy do korzystania z funkcji weryfikacji danych przy pracy
+                badawczej i dydaktycznej.
             </p>
         </section>
     </article>

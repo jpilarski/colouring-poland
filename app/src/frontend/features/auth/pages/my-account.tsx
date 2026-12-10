@@ -199,7 +199,7 @@ export const MyAccountPage: React.FC = () => {
                     {error && <ErrorBox msg={error} />}
                     <form onSubmit={handleLogout}>
                         <div className="buttons-container">
-                            <Link to="/edit/age-history" className="btn btn-warning"><h1>Start colouring</h1></Link>
+                            <Link to="/edit/typology-size" className="btn btn-warning"><h1>Start colouring</h1></Link>
                             <input className="btn btn-secondary" type="submit" value="Log out" />
                             <button type="button" className="btn btn-outline-secondary" onClick={handleLogoutAll}>
                                 Wyloguj ze wszystkich urządzeń
@@ -341,7 +341,7 @@ export const MyAccountPage: React.FC = () => {
                     </form>
 
                     <h3 className="h3">Open Source Code</h3>
-                    Colouring {config.cityName} site code is developed at <a href={config.githubURL}>colouring-cities</a> on Github
+                    Colouring {config.cityName} site code is developed at <a href={config.githubURL}>colouring-poland</a> on Github
 
                     <hr />
 

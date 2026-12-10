@@ -302,7 +302,6 @@ const withCopyEdit: (wc: React.ComponentType<CategoryViewProps>) => DataContaine
                 this.setState({ error: err });
             }
 
-            console.log(slug + " verify button clicked");
         }
 
         render() {

@@ -37,42 +37,40 @@ export const DataExtracts: React.FC = () => {
     return (
         <article>
             <section className="main-col">
-                <h1 className="h2">Open data extracts</h1>
+                <h1 className="h2">Paczki otwartych danych</h1>
                 <p>
-                    Choose one of the links below to download an archive containing the open data collected on the Colouring Cities platform
+                    Poniżej udostępniane są zbiorcze archiwa danych o atrybutach budynków zgromadzonych na
+                    platformie Colouring Poland.
                 </p>
                 <p>
-                    Colouring Cities contributions are open data, licensed under the <a href="http://opendatacommons.org/licenses/odbl/">Open Data Commons Open Database License</a> (ODbL) by Colouring Cities contributors.
+                    Dane udostępniane są na otwartej licencji{' '}
+                    <a href="https://opendatacommons.org/licenses/odbl/">
+                        Open Data Commons Open Database License (ODbL)
+                    </a>.
+                    Korzystając z pobranych zbiorów, należy podać źródło danych oraz zachować tę samą licencję
+                    dla opracowań pochodnych.
                 </p>
                 <p>
-                    You are free to copy, distribute, transmit and adapt our data, as long as you credit Colouring Cities and our contributors. If you alter or build upon our data, you may distribute the result only under the same licence.
-                </p>
-                <p>
-                    Choose one of the links below to download an archive containing the open data collected on the Colouring Cities platform.
-                </p>
-                <p>
-                    By downloading data extracts from this site, you agree to the <Link to="/data-accuracy.html">data accuracy agreement</Link>.
-                </p>
-                <p>
-                    Please note that certain datasets including building footprint geometries are not currently included as we are still undertaking assessment of these. Improvements to the download section will be made over the next six months.
+                    Pobierając paczki danych, akceptujesz{' '}
+                    <Link to="/data-accuracy.html">zasady dokładności i wykorzystywania danych</Link>.
                 </p>
 
                 {extracts === undefined ? (
-                    <p>Loading extracts...</p>
+                    <p>Wczytywanie listy paczek danych...</p>
                 ) : extracts.length === 0 ? (
-                    <p>No extracts available</p>
+                    <p>Obecnie brak opublikowanych paczek danych do pobrania.</p>
                 ) : null}
 
                 {latestExtract !== undefined ? (
                     <div>
-                        <h1 className="h3">Latest extract</h1>
+                        <h2 className="h3">Najnowsza paczka danych</h2>
                         <ExtractDownloadLink {...latestExtract} />
                     </div>
                 ) : null}
 
                 {previousExtracts && previousExtracts.length > 0 ? (
                     <div>
-                        <h1 className="h3">Older extracts</h1>
+                        <h2 className="h3">Wcześniejsze paczki danych</h2>
                         <ul>
                             {previousExtracts.map((e) => (
                                 <li key={e.extract_id}>
@@ -88,7 +86,7 @@ export const DataExtracts: React.FC = () => {
 };
 
 const ExtractDownloadLink: FunctionComponent<ExtractViewModel> = (props) => (
-    <p><a href={props.download_path}>Extracted on {props.extracted_on.toDateString()}</a></p>
+    <p><a href={props.download_path}>Wygenerowano: {props.extracted_on.toLocaleDateString('pl-PL')}</a></p>
 );
 
 export default DataExtracts;

@@ -27,7 +27,7 @@ const handleTileRequest = asyncController(async function (req: express.Request, 
         res.writeHead(200, { 'Content-Type': 'image/png' });
         res.end(im);
     } catch (err) {
-        console.error('Tile rendering error:', err);
+        console.error('Tile rendering error:', (err as any)?.code || 'UNKNOWN', (err as any)?.message || 'Unexpected error');
         res.status(500).send({ error: 'Internal server error while rendering tile' });
     }
 });

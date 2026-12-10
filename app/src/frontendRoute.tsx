@@ -101,7 +101,7 @@ function renderHTML(context, data, req, res) {
             ? `<meta property="og:url"                content="${siteOrigin}" />`
             : '';
         const ogImageTag = siteOrigin
-            ? `<meta property="og:image"              content="${siteOrigin}/images/logo-cl-square.png" />`
+            ? `<meta property="og:image"              content="${siteOrigin}/icon-192x192.png" />`
             : '';
 
         if (req.path === '/complete-signup.html' || req.path === '/password-reset.html') {
@@ -118,7 +118,7 @@ function renderHTML(context, data, req, res) {
         ${ogUrlTag}
         <meta property="og:type"               content="website" />
         <meta property="og:title"              content="Colouring ${config.cityName}" />
-        <meta property="og:description"        content="Colouring ${config.cityName} is a knowledge exchange platform collecting information on every building in ${config.cityName}, to help make the city more sustainable." />
+        <meta property="og:description"        content="Colouring ${config.cityName} to otwarta platforma badawcza gromadząca dane przestrzenne o budynkach w Polsce." />
         <meta property="og:locale"             content="pl_PL" />
         ${ogImageTag}
 
@@ -130,7 +130,10 @@ function renderHTML(context, data, req, res) {
         <link rel="apple-touch-icon" href="icon-192x192.png">
 
         <meta name="mobile-web-app-capable" content="yes">
-        <link rel="icon" sizes="192x192" href="icon-192x192.png">
+        <link rel="icon" type="image/x-icon" href="/favicon.ico">
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+        <link rel="icon" sizes="192x192" href="/icon-192x192.png">
 
         <title>Colouring ${config.cityName}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
