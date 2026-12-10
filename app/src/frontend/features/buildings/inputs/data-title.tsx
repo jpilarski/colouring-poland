@@ -5,6 +5,7 @@ import Tooltip from '../../../components/tooltip';
 import { CopyProps } from '../containers/category-view-props';
 
 import './data-title.css';
+import { useTranslation } from '../../../i18n';
 
 interface DataTitleProps {
     title: string;
@@ -31,6 +32,7 @@ interface DataTitleCopyableProps {
 }
 
 const DataTitleCopyable: React.FunctionComponent<DataTitleCopyableProps> = (props) => {
+    const { t } = useTranslation();
     return (
         <div className="data-title">
             <div className="data-title-text">
@@ -43,7 +45,7 @@ const DataTitleCopyable: React.FunctionComponent<DataTitleCopyableProps> = (prop
             <div className="data-title-actions icon-buttons">
                 {(props.copy && props.copy.copying && props.slug && !props.disabled) ?
                     <label className="icon-button copy">
-                        Copy
+                        {t('common.actions.copy')}
                         <input
                             type="checkbox"
                             checked={props.copy.copyingKey(props.slug)}

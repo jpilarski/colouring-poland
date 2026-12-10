@@ -5,8 +5,10 @@ import ErrorBox from '../../../components/error-box';
 import InfoBox from '../../../components/info-box';
 import { authApi } from '../../../api';
 import { ccConfig as config } from '../../../config/ccConfig';
+import { useTranslation } from '../../../i18n';
 
 export const ForgottenPassword: React.FC = () => {
+    const { t } = useTranslation();
     const [email, setEmail] = useState('');
     const [emailUsed, setEmailUsed] = useState('');
     const [success, setSuccess] = useState(false);
@@ -31,10 +33,10 @@ export const ForgottenPassword: React.FC = () => {
                 setSuccess(true);
                 setEmailUsed(emailSent);
             } else {
-                setError('Unexpected result.');
+                setError(t('common.errors.unexpected'));
             }
         } catch (err: any) {
-            const msg = err?.data?.error || err?.message || 'Something went wrong.';
+            const msg = err?.data?.error || err?.message || t('common.errors.somethingWentWrong');
             setError(msg);
         } finally {
             setIsLoading(false);

@@ -9,6 +9,7 @@ import { BuildingEditSummary } from '../buildings/history/building-edit-summary'
 import ErrorBox from '../../components/error-box';
 import InfoBox from '../../components/info-box';
 import { EditHistoryEntry } from '../../models/edit-history-entry';
+import { useTranslation } from '../../i18n';
 
 interface PagingInfo {
     id_for_older_query: string;
@@ -34,6 +35,7 @@ function getNavigationUrl(options: {
 }
 
 const ChangesPage = (props: RouteComponentProps) => {
+    const { t } = useTranslation();
     let { after_id, before_id, deletions } = parse(props.location.search);
 
     if (deletions instanceof Array) deletions = deletions[0];
@@ -82,7 +84,7 @@ const ChangesPage = (props: RouteComponentProps) => {
     return (
         <article>
             <section className="main-col">
-                <h1>Global edit history</h1>
+                <h1>{t('pages.changes.title')}</h1>
                 {
                     paging?.id_for_newer_query &&
                     <Link
@@ -91,7 +93,7 @@ const ChangesPage = (props: RouteComponentProps) => {
                             afterId: paging.id_for_newer_query,
                             deletions: deletions
                         })}
-                    >Show more recent changes</Link>
+                    >{t('pages.changes.showMoreRecent')}</Link>
                 }
                 {
                     (after_id || before_id) &&
@@ -100,12 +102,12 @@ const ChangesPage = (props: RouteComponentProps) => {
                         to={getNavigationUrl({
                             deletions: deletions
                         })}
-                    >Show latest changes</Link>
+                    >{t('pages.changes.showLatest')}</Link>
                 }
                 <ul className="edit-history-list">
                     {
                         deletions === 'true' &&
-                        <InfoBox msg="Showing only changes with at least one deletion" />
+                        <InfoBox msg={t('pages.changes.onlyDeletions')} />
                     }
                     {
                         error &&
@@ -113,11 +115,11 @@ const ChangesPage = (props: RouteComponentProps) => {
                     }
                     {
                         error == undefined && history == undefined &&
-                        <InfoBox msg="Loading history..."></InfoBox>
+                        <InfoBox msg={t('pages.changes.loading')}></InfoBox>
                     }
                     {
                         (history?.length === 0) &&
-                        <InfoBox msg="No changes so far"></InfoBox>
+                        <InfoBox msg={t('pages.changes.noChanges')}></InfoBox>
                     }
                     {
                         (history != undefined && history.length > 0) &&
@@ -137,7 +139,7 @@ const ChangesPage = (props: RouteComponentProps) => {
                     <Link to={getNavigationUrl({
                         beforeId: paging.id_for_older_query,
                         deletions: deletions
-                    })}>Show older changes</Link>
+                    })}>{t('pages.changes.showOlder')}</Link>
                 }
             </section>
         </article>

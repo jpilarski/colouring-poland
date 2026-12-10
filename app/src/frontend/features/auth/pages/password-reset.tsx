@@ -5,10 +5,12 @@ import { Link } from 'react-router-dom';
 import ErrorBox from '../../../components/error-box';
 import { PasswordChecklist, isPasswordValid } from '../components/password-checklist';
 import { authApi } from '../../../api';
+import { translate, useTranslation } from '../../../i18n';
 
-const TOKEN_MISSING_MESSAGE = 'Password reset token is missing. Make sure to follow the link from a password reset email!';
+const TOKEN_MISSING_MESSAGE = translate('auth.passwordReset.tokenMissing');
 
 export const PasswordReset: React.FC<RouteComponentProps> & { tokenMissingMessage?: string } = (props) => {
+    const { t } = useTranslation();
     const [token, setToken] = useState<string | null>(null);
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -20,31 +22,31 @@ export const PasswordReset: React.FC<RouteComponentProps> & { tokenMissingMessag
         const queryParams = new URLSearchParams(props.location.search);
         const queryToken = queryParams.get('token');
         if (!queryToken) {
-            setError(TOKEN_MISSING_MESSAGE);
+            setError(t('auth.passwordReset.tokenMissing'));
         } else {
             setToken(queryToken);
             if (typeof window !== 'undefined' && window.history?.replaceState) {
                 window.history.replaceState(null, '', window.location.pathname);
             }
         }
-    }, [props.location.search]);
+    }, [props.location.search, t]);
 
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault();
         setError(undefined);
 
         if (!token) {
-            setError(TOKEN_MISSING_MESSAGE);
+            setError(t('auth.passwordReset.tokenMissing'));
             return;
         }
 
         if (!isPasswordValid(password)) {
-            setError('Hasło nie spełnia wszystkich wymagań bezpieczeństwa.');
+            setError(t('auth.passwordReset.invalidPassword'));
             return;
         }
 
         if (password !== confirmPassword) {
-            setError('Passwords do not match');
+            setError(t('auth.passwordReset.passwordMismatch'));
             return;
         }
 
@@ -61,10 +63,10 @@ export const PasswordReset: React.FC<RouteComponentProps> & { tokenMissingMessag
             } else if (data.success === true) {
                 setSuccess(true);
             } else {
-                setError('Unexpected result.');
+                setError(t('common.errors.unexpected'));
             }
         } catch (err: any) {
-            const msg = err?.data?.error || err?.message || 'Something went wrong.';
+            const msg = err?.data?.error || err?.message || t('common.errors.somethingWentWrong');
             setError(msg);
         } finally {
             setIsLoading(false);
@@ -80,20 +82,21 @@ export const PasswordReset: React.FC<RouteComponentProps> & { tokenMissingMessag
     return (
         <article>
             <section className="main-col">
-                <h1 className="h2">Forgotten password</h1>
+                <h1 className="h2">{t('auth.passwordReset.title')}</h1>
                 <p>
-                    Please input the new password you want to set for your account. If your password reset token does not work,
-                    go back to the <Link to="/forgotten-password.html">forgotten password page</Link> to request a new link.
+                    {t('auth.passwordReset.introPrefix')}{' '}
+                    <Link to="/forgotten-password.html">{t('auth.passwordReset.introLink')}</Link>
+                    {t('auth.passwordReset.introSuffix')}
                 </p>
                 {error && <ErrorBox msg={error} />}
                 <form onSubmit={handleSubmit}>
-                    <label htmlFor="password">New password</label>
+                    <label htmlFor="password">{t('auth.passwordReset.newPasswordLabel')}</label>
                     <input
                         name="password"
                         id="password"
                         className="form-control"
                         type="password"
-                        placeholder="New password"
+                        placeholder={t('auth.passwordReset.newPasswordPlaceholder')}
                         required
                         value={password}
                         onChange={e => setPassword(e.target.value)}
@@ -101,13 +104,13 @@ export const PasswordReset: React.FC<RouteComponentProps> & { tokenMissingMessag
 
                     <PasswordChecklist password={password} />
 
-                    <label htmlFor="confirmPassword">Confirm new password</label>
+                    <label htmlFor="confirmPassword">{t('auth.passwordReset.confirmPasswordLabel')}</label>
                     <input
                         name="confirmPassword"
                         id="confirmPassword"
                         className="form-control"
                         type="password"
-                        placeholder="Confirm new password"
+                        placeholder={t('auth.passwordReset.confirmPasswordPlaceholder')}
                         required
                         value={confirmPassword}
                         onChange={e => setConfirmPassword(e.target.value)}
@@ -118,7 +121,7 @@ export const PasswordReset: React.FC<RouteComponentProps> & { tokenMissingMessag
                     <div className="buttons-container">
                         <input
                             type="submit"
-                            value="Change password"
+                            value={t('auth.passwordReset.submit')}
                             className="btn btn-primary"
                             disabled={isLoading || !validPassword || !token}
                         />

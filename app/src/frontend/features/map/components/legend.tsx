@@ -5,6 +5,7 @@ import { Logo } from '../../../components/logo';
 import { CategoryMapDefinition, LegendConfig } from '../../../config/category-maps-config';
 import { BuildingMapTileset } from '../../../config/tileserver-config';
 import { apiGet } from '../../../api';
+import { useTranslation } from '../../../i18n';
 
 interface LegendProps {
     mapColourScaleDefinitions: CategoryMapDefinition[];
@@ -19,6 +20,7 @@ export const Legend: FC<LegendProps> = ({
     onMapColourScale,
     revisionId
 }) => {
+    const { t } = useTranslation();
     const [collapseList, setCollapseList] = useState(false);
     const [mapStats, setMapStats] = useState<any>(null);
 
@@ -126,7 +128,7 @@ export const Legend: FC<LegendProps> = ({
             }
             {
                 elements.length === 0 ?
-                    (disclaimer ? <ul className={collapseList ? 'collapse data-legend' : 'data-legend'} ><p className='legend-disclaimer'>{disclaimer}</p></ul> : <p className="data-intro">Coming soon </p>) :
+                    (disclaimer ? <ul className={collapseList ? 'collapse data-legend' : 'data-legend'} ><p className='legend-disclaimer'>{disclaimer}</p></ul> : <p className="data-intro">{t('map.legend.comingSoon')}</p>) :
                     <ul className={collapseList ? 'collapse data-legend' : 'data-legend'} >
                         {
                             disclaimer && <p className='legend-disclaimer'>{disclaimer}</p>

@@ -9,6 +9,7 @@ import { arrayToDictionary, parseDate } from '../../../helpers';
 import { EditHistoryEntry } from '../../../models/edit-history-entry';
 
 import { CategoryEditSummary } from './category-edit-summary';
+import { useTranslation } from '../../../i18n';
 
 interface BuildingEditSummaryProps {
     historyEntry: EditHistoryEntry;
@@ -16,8 +17,8 @@ interface BuildingEditSummaryProps {
     hyperlinkCategories?: boolean;
 }
 
-function formatDate(dt: Date) {
-    return dt.toLocaleString(undefined, {
+function formatDate(dt: Date, lang: string) {
+    return dt.toLocaleString(lang === 'pl' ? 'pl-PL' : 'en-GB', {
         weekday: 'short',
         year: 'numeric',
         month: 'short',
@@ -32,7 +33,7 @@ function enrichHistoryEntries(forwardPatch: object, reversePatch: object) {
         .entries(forwardPatch)
         .map(([key, value]) => {
             const {
-                title = `Unknown field (${key})`,
+                title = `Nieznane pole (${key})`,
                 category = undefined
             } = dataFields[key] as DataFieldDefinition ?? {};
 
@@ -50,6 +51,7 @@ const BuildingEditSummary: React.FunctionComponent<BuildingEditSummaryProps> = (
     showBuildingId = false,
     hyperlinkCategories = false
 }) => {
+    const { t, lang } = useTranslation();
     const entriesWithMetadata = enrichHistoryEntries(historyEntry.forward_patch, historyEntry.reverse_patch);
     const entriesByCategory = arrayToDictionary(entriesWithMetadata, x => x.category);
 
@@ -59,12 +61,12 @@ const BuildingEditSummary: React.FunctionComponent<BuildingEditSummaryProps> = (
 
     return (
         <div className="edit-history-entry">
-            <h2 className="edit-history-timestamp">Edited on {formatDate(parseDate(historyEntry.revision_timestamp))}</h2>
-            <h3 className="edit-history-username">By {historyEntry.username}</h3>
+            <h2 className="edit-history-timestamp">{t('buildings.history.editedOn', { date: formatDate(parseDate(historyEntry.revision_timestamp), lang) })}</h2>
+            <h3 className="edit-history-username">{t('buildings.history.byUser', { username: historyEntry.username })}</h3>
             {
                 showBuildingId && historyEntry.lokalizacja_id_budynku != undefined &&
                 <h3 className="edit-history-building-id">
-                    Building <Link to={`/edit/categories/${historyEntry.lokalizacja_id_budynku}`}>{historyEntry.lokalizacja_id_budynku}</Link>
+                    {t('buildings.history.building')} <Link to={`/edit/categories/${historyEntry.lokalizacja_id_budynku}`}>{historyEntry.lokalizacja_id_budynku}</Link>
                 </h3>
             }
             {

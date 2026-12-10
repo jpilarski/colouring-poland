@@ -1,0 +1,20 @@
+{
+  "pages.notFound.title": "Nie znaleziono strony",
+  "pages.notFound.lead": "Nie udało się odnaleźć szukanej strony.",
+  "pages.notFound.backHome": "Powrót na stronę główną",
+  "pages.leaderboard.title": "Ranking współtwórców",
+  "pages.leaderboard.selectNumber": "Liczba wyświetlanych użytkowników",
+  "pages.leaderboard.selectTimePeriod": "Zakres czasu",
+  "pages.leaderboard.allTime": "Cały okres",
+  "pages.leaderboard.last7Days": "Ostatnie 7 dni",
+  "pages.leaderboard.last30Days": "Ostatnie 30 dni",
+  "pages.leaderboard.colUsername": "Użytkownik",
+  "pages.leaderboard.colContributions": "Liczba edycji",
+  "pages.changes.title": "Globalna historia zmian",
+  "pages.changes.showMoreRecent": "Pokaż nowsze zmiany",
+  "pages.changes.showLatest": "Pokaż najnowsze zmiany",
+  "pages.changes.showOlder": "Pokaż starsze zmiany",
+  "pages.changes.onlyDeletions": "Wyświetlane są wyłącznie zmiany zawierające co najmniej jedno usunięcie wartości.",
+  "pages.changes.loading": "Ładowanie historii zmian...",
+  "pages.changes.noChanges": "Brak zarejestrowanych zmian."
+}

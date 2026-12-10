@@ -9,6 +9,7 @@ import InfoBox from '../../../components/info-box';
 import { SpinnerIcon } from '../../../components/icons';
 import { ccConfig as config } from '../../../config/ccConfig';
 import { PasswordChecklist, isPasswordValid } from '../components/password-checklist';
+import { useTranslation } from '../../../i18n';
 
 function formatDateTime(value?: Date | string | null): string {
     if (!value) return '-';
@@ -26,6 +27,7 @@ function formatDateTime(value?: Date | string | null): string {
 }
 
 export const MyAccountPage: React.FC = () => {
+    const { t } = useTranslation();
     const { isLoading, user, userError, logout, logoutAll, generateApiKey, revokeApiKey, deleteAccount } = useAuth();
 
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -170,7 +172,7 @@ export const MyAccountPage: React.FC = () => {
         return (
             <article>
                 <section className="main-col">
-                    <SpinnerIcon spin={true} /> Loading user info...
+                    <SpinnerIcon spin={true} /> {t('auth.myAccount.loading')}
                 </section>
             </article>
         );
@@ -185,22 +187,26 @@ export const MyAccountPage: React.FC = () => {
             <section className="main-col">
                 {!isLoading && userError && <ErrorBox msg={userError} />}
                 {!userError && (<>
-                    <h1 className="h1">Welcome, {user.username}!</h1>
+                    <h1 className="h1">{t('auth.myAccount.welcome', { username: user.username })}</h1>
                     <p>
-                        Colouring {config.cityName} is under active development. Please{' '}
-                        <a href={discussURL}>discuss suggestions for improvements</a> and{' '}
-                        <a href={issuesURL}> report issues or problems</a>.
+                        {t('auth.myAccount.devPrefix', { cityName: config.cityName })}{' '}
+                        <a href={discussURL}>{t('auth.login.discussLink')}</a>{' '}
+                        {t('auth.login.feedbackAnd')}{' '}
+                        <a href={issuesURL}>{t('auth.login.issuesLink')}</a>.
                     </p>
                     <p>
-                        For reference, here are the{' '}
-                        <Link to="/privacy-policy.html">privacy policy</Link>,{' and the  '}
-                        <a href="https://github.com/colouring-cities/manual/wiki/F2.-PROTOCOLS-&-CODES-OF-CONDUCT#ccrp-contributor--data-user-data-accuracy--ethical-use-agreement">contributor & data user data accuracy & ethical use agreement</a>
+                        {t('auth.myAccount.docsPrefix')}{' '}
+                        <Link to="/privacy-policy.html">{t('auth.completeSignup.privacyPolicyLink')}</Link>{' '}
+                        {t('auth.completeSignup.acceptAnd')}{' '}
+                        <a href="https://github.com/colouring-cities/manual/wiki/F2.-PROTOCOLS-&-CODES-OF-CONDUCT#ccrp-contributor--data-user-data-accuracy--ethical-use-agreement" target="_blank" rel="noopener noreferrer">
+                            {t('auth.completeSignup.agreementLink')}
+                        </a>.
                     </p>
                     {error && <ErrorBox msg={error} />}
                     <form onSubmit={handleLogout}>
                         <div className="buttons-container">
-                            <Link to="/edit/typology-size" className="btn btn-warning"><h1>Start colouring</h1></Link>
-                            <input className="btn btn-secondary" type="submit" value="Log out" />
+                            <Link to="/edit/typology-size" className="btn btn-warning"><h1>{t('auth.myAccount.startColouring')}</h1></Link>
+                            <input className="btn btn-secondary" type="submit" value={t('auth.myAccount.logOut')} />
                             <button type="button" className="btn btn-outline-secondary" onClick={handleLogoutAll}>
                                 Wyloguj ze wszystkich urządzeń
                             </button>
@@ -208,12 +214,12 @@ export const MyAccountPage: React.FC = () => {
                     </form>
 
                     <hr />
-                    <h2 className="h2">My Details</h2>
-                    <h3 className="h3">Username</h3>
+                    <h2 className="h2">{t('auth.myAccount.detailsHeading')}</h2>
+                    <h3 className="h3">{t('auth.myAccount.username')}</h3>
                     <p>{user.username}</p>
-                    <h3 className="h3">Email Address</h3>
+                    <h3 className="h3">{t('auth.myAccount.email')}</h3>
                     <p>{user.email || '-'}</p>
-                    <h3 className="h3">Registered</h3>
+                    <h3 className="h3">{t('auth.myAccount.registered')}</h3>
                     <p>{user.registered ? formatDateTime(user.registered) : '-'}</p>
                     <h3 className="h3">Ostatnie logowanie</h3>
                     <p>{formatDateTime(user.last_login_at)}</p>
@@ -300,9 +306,9 @@ export const MyAccountPage: React.FC = () => {
 
                     <hr />
 
-                    <h2 className="h2">Technical details</h2>
-                    <p>Are you a software developer? If so, you might be interested in these.</p>
-                    <h3 className="h3">API key</h3>
+                    <h2 className="h2">{t('auth.myAccount.technicalHeading')}</h2>
+                    <p>{t('auth.myAccount.technicalIntro')}</p>
+                    <h3 className="h3">{t('auth.myAccount.apiKeyHeading')}</h3>
                     {generatedApiKey ? (
                         <div className="alert alert-warning" role="alert">
                             <strong>Skopiuj klucz API teraz – jest wyświetlany tylko jeden raz:</strong>
@@ -331,7 +337,7 @@ export const MyAccountPage: React.FC = () => {
                         <input
                             className="btn btn-secondary"
                             type="submit"
-                            value={user.has_api_key || generatedApiKey ? 'Regenerate API key' : 'Generate API key'}
+                            value={user.has_api_key || generatedApiKey ? t('auth.myAccount.apiKeyRegenerate') : t('auth.myAccount.apiKeyGenerate')}
                         />
                         {(user.has_api_key || generatedApiKey) && (
                             <button type="button" className="btn btn-outline-danger" onClick={handleRevokeKey}>
@@ -340,12 +346,12 @@ export const MyAccountPage: React.FC = () => {
                         )}
                     </form>
 
-                    <h3 className="h3">Open Source Code</h3>
-                    Colouring {config.cityName} site code is developed at <a href={config.githubURL}>colouring-poland</a> on Github
+                    <h3 className="h3">{t('auth.myAccount.openSourceHeading')}</h3>
+                    {t('auth.myAccount.openSourcePrefix', { cityName: config.cityName })} <a href={config.githubURL} target="_blank" rel="noopener noreferrer">colouring-poland</a> {t('auth.myAccount.openSourceSuffix')}
 
                     <hr />
 
-                    <h2 className="h2">Account actions</h2>
+                    <h2 className="h2">{t('auth.myAccount.actionsHeading')}</h2>
                     <div className="mb-3">
                         <a
                             href="/api/users/me/export"
@@ -362,14 +368,14 @@ export const MyAccountPage: React.FC = () => {
                         }}
                         className="form-group mb-3"
                     >
-                        <input className="btn btn-danger" type="submit" value="Delete account" />
+                        <input className="btn btn-danger" type="submit" value={t('auth.myAccount.deleteAccount')} />
                     </form>
 
                     <ConfirmationModal
                         show={showDeleteConfirm}
-                        title="Confirm account deletion"
-                        description="Are you sure you want to delete your account? This cannot be undone. Enter your current password to confirm."
-                        confirmButtonText="Delete account"
+                        title={t('auth.myAccount.deleteModalTitle')}
+                        description={t('auth.myAccount.deleteModalDesc')}
+                        confirmButtonText={t('auth.myAccount.deleteAccount')}
                         confirmButtonClass="btn-danger"
                         confirmDisabled={deletePassword.length === 0}
                         onConfirm={() => handleDeleteAccount()}
@@ -378,7 +384,7 @@ export const MyAccountPage: React.FC = () => {
                             setDeletePassword('');
                         }}
                     >
-                        <label htmlFor="delete-account-password" className="form-label">Current password / Bieżące hasło</label>
+                        <label htmlFor="delete-account-password" className="form-label">{t('auth.myAccount.deletePasswordLabel')}</label>
                         <input
                             id="delete-account-password"
                             type="password"

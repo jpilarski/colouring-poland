@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 
 import { EditIcon, ViewIcon } from '../../../components/icons';
 import { Building } from '../../../models/building';
+import { useTranslation } from '../../../i18n';
 
 interface ViewEditControlProps {
     cat: string;
@@ -10,23 +11,26 @@ interface ViewEditControlProps {
     building: Building;
 }
 
-const ViewEditControl: React.FC<ViewEditControlProps> = props => (
-    (props.mode === 'edit') ?
+const ViewEditControl: React.FC<ViewEditControlProps> = props => {
+    const { t } = useTranslation();
+    return (props.mode === 'edit') ? (
         <NavLink
             className="icon-button view"
-            title="View data"
+            title={t('buildings.dataContainer.viewDataTitle')}
             to={`/view/${props.cat}/${props.building.lokalizacja_id_budynku}`}>
-            View
+            {t('common.actions.view')}
             <ViewIcon />
         </NavLink>
-        : <NavLink
+    ) : (
+        <NavLink
             className="icon-button edit"
-            title="Edit data"
+            title={t('buildings.dataContainer.editDataTitle')}
             to={`/edit/${props.cat}/${props.building.lokalizacja_id_budynku}`}>
-            Edit
+            {t('common.actions.edit')}
             <EditIcon />
         </NavLink>
-);
+    );
+};
 
 export {
     ViewEditControl

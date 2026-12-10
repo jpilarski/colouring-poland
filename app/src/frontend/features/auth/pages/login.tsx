@@ -8,9 +8,11 @@ import { SpinnerIcon } from '../../../components/icons';
 import InfoBox from '../../../components/info-box';
 import SupporterLogos from '../../../components/supporter-logos';
 import { ccConfig as config } from '../../../config/ccConfig';
+import { useTranslation } from '../../../i18n';
 
 export const Login: React.FC = () => {
     const { isLoading, login } = useAuth();
+    const { t } = useTranslation();
     const query = useQuery();
 
     const [username, setUsername] = useState('');
@@ -32,43 +34,45 @@ export const Login: React.FC = () => {
         login({ username, password }, setError);
     }, [username, password, login]);
 
-    const msgText = `Welcome to Colouring ${config.cityName}. You're one of the first people to use the site!`;
+    const msgText = t('auth.login.welcome', { cityName: config.cityName });
     const issuesURL = config.githubURL + "/issues";
     const discussURL = config.githubURL + "/discussions";
 
     return (
         <article>
             <section className="main-col">
-                <h1 className="h2">Log in</h1>
+                <h1 className="h2">{t('auth.login.title')}</h1>
                 <InfoBox msg={msgText}>
-                    <br />Please <a href={discussURL}>discuss suggestions for improvements</a> and {' '}
-                    <a href={issuesURL}>report issues or problems</a>.
+                    <br />{t('auth.login.feedbackPrefix')}{' '}
+                    <a href={discussURL}>{t('auth.login.discussLink')}</a>{' '}
+                    {t('auth.login.feedbackAnd')}{' '}
+                    <a href={issuesURL}>{t('auth.login.issuesLink')}</a>.
                 </InfoBox>
                 {registeredSuccess && (
-                    <InfoBox msg="Konto zostało utworzone. Możesz się teraz zalogować." />
+                    <InfoBox msg={t('auth.login.registeredSuccess')} />
                 )}
                 {activationSuccess && (
-                    <InfoBox msg="Konto zostało aktywowane. Możesz się teraz zalogować." />
+                    <InfoBox msg={t('auth.login.activationSuccess')} />
                 )}
                 {activationError && (
-                    <ErrorBox msg="Link aktywacyjny jest nieprawidłowy lub wygasł." />
+                    <ErrorBox msg={t('auth.login.activationError')} />
                 )}
                 {passwordResetSuccess && (
-                    <InfoBox msg="Hasło zostało zmienione. Możesz się teraz zalogować nowym hasłem." />
+                    <InfoBox msg={t('auth.login.passwordResetSuccess')} />
                 )}
                 {accountDeletedSuccess && (
-                    <InfoBox msg="Konto zostało usunięte." />
+                    <InfoBox msg={t('auth.login.accountDeletedSuccess')} />
                 )}
                 {error && <ErrorBox msg={error} />}
                 <form onSubmit={onSubmit}>
-                    <label htmlFor="username">Username*</label>
+                    <label htmlFor="username">{t('auth.login.usernameLabel')}</label>
                     <input name="username" id="username"
                         className="form-control" type="text"
                         value={username} onChange={e => setUsername(e.target.value)}
-                        placeholder="Twój pseudonim w serwisie" required
+                        placeholder={t('auth.login.usernamePlaceholder')} required
                     />
 
-                    <label htmlFor="password">Password</label>
+                    <label htmlFor="password">{t('auth.login.passwordLabel')}</label>
                     <input name="password" id="password"
                         className="form-control"
                         type={showPassword ? 'text' : 'password'}
@@ -82,20 +86,20 @@ export const Login: React.FC = () => {
                             checked={showPassword}
                             onChange={e => setShowPassword(e.target.checked)}
                         />
-                        <label htmlFor="show_password" className="form-check-label">Show password?</label>
+                        <label htmlFor="show_password" className="form-check-label">{t('auth.login.showPassword')}</label>
                     </div>
 
-                    <Link to="/forgotten-password.html">Nie pamiętasz loginu lub hasła?</Link>
+                    <Link to="/forgotten-password.html">{t('auth.login.forgotLink')}</Link>
 
                     <div className="buttons-container with-space">
-                        <input type="submit" disabled={isLoading} value="Log In" className="btn btn-primary" />
-                        {isLoading && <span><SpinnerIcon />Logging in...</span>}
+                        <input type="submit" disabled={isLoading} value={t('auth.login.submit')} className="btn btn-primary" />
+                        {isLoading && <span><SpinnerIcon />{t('auth.login.submitting')}</span>}
                     </div>
 
-                    Would you like to create an account instead?
+                    {t('auth.login.noAccountPrompt')}
 
                     <div className="buttons-container with-space">
-                        <Link to="sign-up.html" className="btn btn-outline-dark">Sign Up</Link>
+                        <Link to="sign-up.html" className="btn btn-outline-dark">{t('auth.login.signUpButton')}</Link>
                     </div>
                 </form>
             </section>

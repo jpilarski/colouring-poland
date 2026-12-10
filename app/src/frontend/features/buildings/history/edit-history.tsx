@@ -8,12 +8,14 @@ import { EditHistoryEntry } from '../../../models/edit-history-entry';
 import ContainerHeader from '../components/container-header';
 
 import { BuildingEditSummary } from './building-edit-summary';
+import { useTranslation } from '../../../i18n';
 
 interface EditHistoryProps {
     building: Building;
 }
 
 const EditHistory: React.FunctionComponent<EditHistoryProps> = (props) => {
+    const { t } = useTranslation();
     const [history, setHistory] = useState<EditHistoryEntry[] | undefined>(undefined);
 
     useEffect(() => {
@@ -39,7 +41,7 @@ const EditHistory: React.FunctionComponent<EditHistoryProps> = (props) => {
 
     return (
         <>
-            <ContainerHeader title="Edit history" backLink='.' cat='edit-history' />
+            <ContainerHeader title={t('buildings.history.title')} backLink='.' cat='edit-history' />
 
             <ul className="edit-history-list">
                 {Array.isArray(history) && history.map(entry => (

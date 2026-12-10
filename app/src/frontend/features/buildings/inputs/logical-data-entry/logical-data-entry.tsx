@@ -4,6 +4,7 @@ import './logical-data-entry.css';
 
 import { BaseDataEntryProps } from '../data-entry';
 import { DataTitleCopyable } from '../data-title';
+import { useTranslation } from '../../../../i18n';
 
 interface ToggleButtonProps {
     value: string;
@@ -52,9 +53,10 @@ const ClearButton = ({
     onClick,
     disabled
 }) => {
+    const { t } = useTranslation();
     return <div className="btn-group btn-group-toggle">
         <label>
-            <button type="button" className="btn btn-outline-warning" onClick={onClick} disabled={disabled}>Clear</button>
+            <button type="button" className="btn btn-outline-warning" onClick={onClick} disabled={disabled}>{t('common.actions.clear')}</button>
         </label>
     </div>
 }
@@ -67,6 +69,7 @@ interface LogicalDataEntryProps extends BaseDataEntryProps {
 }
 
 export const LogicalDataEntry: React.FC<LogicalDataEntryProps> = (props) => {
+    const { t } = useTranslation();
     function handleValueChange(e: React.ChangeEvent<HTMLInputElement>) {
         props.onChange?.(props.slug, e.target.value === 'true');
     }
@@ -94,7 +97,7 @@ export const LogicalDataEntry: React.FC<LogicalDataEntryProps> = (props) => {
                     checkedClassName='btn-outline-dark active'
                     uncheckedClassName='btn-outline-dark'
                     onChange={handleValueChange}
-                >Yes</ToggleButton>
+                >{t('common.actions.yes')}</ToggleButton>
                 <ToggleButton
                     value="false"
                     checked={props.value === false}
@@ -102,7 +105,7 @@ export const LogicalDataEntry: React.FC<LogicalDataEntryProps> = (props) => {
                     checkedClassName='btn-outline-dark active'
                     uncheckedClassName='btn-outline-dark'
                     onChange={handleValueChange}
-                >No</ToggleButton>
+                >{t('common.actions.no')}</ToggleButton>
             </div>
             {
                 !isDisabled && props.value != null &&
@@ -113,6 +116,7 @@ export const LogicalDataEntry: React.FC<LogicalDataEntryProps> = (props) => {
 };
 
 export const LogicalDataEntryYesOnly: React.FC<LogicalDataEntryProps> = (props) => {
+    const { t } = useTranslation();
     function handleValueChange(e: React.ChangeEvent<HTMLInputElement>) {
         props.onChange?.(props.slug, e.target.value === 'true');
     }
@@ -140,7 +144,7 @@ export const LogicalDataEntryYesOnly: React.FC<LogicalDataEntryProps> = (props) 
                     checkedClassName='btn-outline-dark active'
                     uncheckedClassName='btn-outline-dark'
                     onChange={handleValueChange}
-                >Yes</ToggleButton>
+                >{t('common.actions.yes')}</ToggleButton>
             </div>
             {
                 !isDisabled && props.value != null &&
@@ -151,6 +155,7 @@ export const LogicalDataEntryYesOnly: React.FC<LogicalDataEntryProps> = (props) 
 };
 
 export const LogicalDataEntryYesOnlyWithExplanation: React.FC<LogicalDataEntryProps> = (props) => {
+    const { t } = useTranslation();
     function handleValueChange(e: React.ChangeEvent<HTMLInputElement>) {
         props.onChange?.(props.slug, e.target.checked);
     }
@@ -172,7 +177,7 @@ export const LogicalDataEntryYesOnlyWithExplanation: React.FC<LogicalDataEntryPr
                     checked={props.value === true}
                     disabled={isDisabled || props.disallowTrue}
                     onChange={handleValueChange}
-                /> Yes (tick to add or remove your edit)
+                /> {t('buildings.logical.yesWithExplanation')}
             </label>
         </>
     );

@@ -6,6 +6,7 @@ import './category-edit-summary.css';
 import { categoriesConfig, Category } from '../../../config/categories-config';
 
 import { FieldEditSummary } from './field-edit-summary';
+import { useTranslation } from '../../../i18n';
 
 interface CategoryEditSummaryProps {
     category: keyof typeof Category; // https://github.com/microsoft/TypeScript/issues/14106
@@ -19,8 +20,9 @@ interface CategoryEditSummaryProps {
 }
 
 const CategoryEditSummary: React.FunctionComponent<CategoryEditSummaryProps> = props => {
+    const { t } = useTranslation();
     const {
-        name: categoryName = 'Unknown category',
+        name: categoryName = t('buildings.history.unknownCategory'),
         slug: categorySlug = 'categories'
     } = categoriesConfig[props.category] ?? {};
 

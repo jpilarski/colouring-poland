@@ -9,6 +9,7 @@ import { arrayToDictionary, parseDate } from '../../../helpers';
 import { EditHistoryEntry } from '../../../models/edit-history-entry';
 
 import { CategoryEditSummary } from './category-edit-summary';
+import { useTranslation } from '../../../i18n';
 
 interface BuildingEditLatestProps {
     historyEntry: EditHistoryEntry;
@@ -16,8 +17,8 @@ interface BuildingEditLatestProps {
     hyperlinkCategories?: boolean;
 }
 
-function formatDate(dt: Date) {
-    return dt.toLocaleString(undefined, {
+function formatDate(dt: Date, lang: string) {
+    return dt.toLocaleString(lang === 'pl' ? 'pl-PL' : 'en-GB', {
         weekday: 'short',
         year: 'numeric',
         month: 'short',
@@ -50,6 +51,7 @@ const BuildingEditLatest: React.FunctionComponent<BuildingEditLatestProps> = ({
     showBuildingId = false,
     hyperlinkCategories = false
 }) => {
+    const { t, lang } = useTranslation();
     const entriesWithMetadata = enrichHistoryEntries(historyEntry.forward_patch, historyEntry.reverse_patch);
     const entriesByCategory = arrayToDictionary(entriesWithMetadata, x => x.category);
 
@@ -58,7 +60,7 @@ const BuildingEditLatest: React.FunctionComponent<BuildingEditLatestProps> = ({
         undefined;
 
     return (
-        <h2 className="edit-history-timestamp">Building last edited on {formatDate(parseDate(historyEntry.revision_timestamp))}</h2>
+        <h2 className="edit-history-timestamp">{t('buildings.history.lastEditedOn', { date: formatDate(parseDate(historyEntry.revision_timestamp), lang) })}</h2>
     );
 };
 

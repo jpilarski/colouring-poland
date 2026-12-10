@@ -5,6 +5,7 @@ import './search-box.css';
 
 import { apiGet } from '../../../api';
 import { SearchIcon } from '../../../components/icons';
+import { useTranslation } from '../../../i18n';
 
 export interface SearchResult {
     type: string;
@@ -23,6 +24,7 @@ export interface SearchBoxProps {
  * Search for location
  */
 export const SearchBox: React.FC<SearchBoxProps> = ({ onLocate }) => {
+    const { t } = useTranslation();
     const [q, setQ] = useState('');
     const [results, setResults] = useState<SearchResult[]>([]);
     const [fetching, setFetching] = useState(false);
@@ -122,13 +124,13 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ onLocate }) => {
                         id="search-box-q"
                         name="q"
                         value={q}
-                        placeholder="Type a postcode or a place name..."
-                        aria-label="Type a postcode or a place name..."
+                        placeholder={t('map.search.placeholder')}
+                        aria-label={t('map.search.placeholder')}
                         onChange={handleChange}
                         maxLength={28}
                     />
                     <button className="search-btn btn btn-outline-dark" type="submit" disabled={fetching}>
-                        Search
+                        {t('map.search.button')}
                     </button>
                 </form>
             </div>

@@ -16,6 +16,6 @@ describe('NotFound SSR status handling', () => {
         );
 
         expect(context.status).toBe(404);
-        expect(html).toContain('Page not found');
+        expect(html).toContain('Nie znaleziono strony');
     });
 });

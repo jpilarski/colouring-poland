@@ -5,6 +5,7 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import './app.css';
 
 import { DisplayPreferencesProvider, MapApp } from './features/map';
+import { LanguageProvider, SupportedLanguage } from './i18n';
 import { CookieNotice, Header } from './components';
 import { Building, UserVerified } from './models/building';
 import { User } from './models/user';
@@ -39,6 +40,7 @@ interface AppProps {
     user_verified?: UserVerified;
     revisionId: string;
     passwordPolicy?: PublicPasswordPolicy;
+    initialLang?: SupportedLanguage;
 }
 
 /**
@@ -58,6 +60,7 @@ export const App: React.FC<AppProps> = props => {
     const mapAppPaths = ['/', '/:mode(view|edit|multi-edit)/:category/:building(\\d+)?/(history)?'];
 
     return (
+        <LanguageProvider initialLang={props.initialLang}>
         <PasswordPolicyProvider policy={props.passwordPolicy}>
         <DisplayPreferencesProvider>
             <AuthProvider preloadedUser={props.user} authPreloaded={props.authPreloaded}>
@@ -88,5 +91,6 @@ export const App: React.FC<AppProps> = props => {
             </AuthProvider>
         </DisplayPreferencesProvider>
         </PasswordPolicyProvider>
+        </LanguageProvider>
     );
 };

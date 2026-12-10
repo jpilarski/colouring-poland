@@ -13,6 +13,7 @@ import { setNoStoreHeaders } from './api/common/securityHeadersConfig';
 import { NotFoundError } from './api/errors';
 import { getUserById } from './api/users/services/userService';
 import { App } from './frontend/app';
+import { parseLangCookie } from './frontend/i18n';
 import { parseBuildingURL } from './parse';
 import asyncController from './api/common/asyncController';
 import { ccConfig as config } from './config';
@@ -25,6 +26,7 @@ const frontendRoute = asyncController(async (req: express.Request, res: express.
     const context: any = {}; // TODO: remove any
     const data: any = {}; // TODO: remove any
     context.status = 200;
+    const lang = parseLangCookie(req.headers.cookie);
 
     const userId = req.session.user_id;
     if (userId) {
@@ -61,6 +63,7 @@ const frontendRoute = asyncController(async (req: express.Request, res: express.
         data.user_verified = userVerified;
         data.latestRevisionId = latestRevisionId;
         data.passwordPolicy = getPublicPasswordPolicy();
+        data.lang = lang;
         renderHTML(context, data, req, res);
     } catch (error: any) {
         console.error(
@@ -74,6 +77,7 @@ const frontendRoute = asyncController(async (req: express.Request, res: express.
         data.user_verified = {};
         data.latestRevisionId = 0;
         data.passwordPolicy = getPublicPasswordPolicy();
+        data.lang = lang;
         context.status = 500;
         renderHTML(context, data, req, res);
     }
@@ -89,6 +93,7 @@ function renderHTML(context, data, req, res) {
                 revisionId={data.latestRevisionId}
                 user_verified={data.user_verified}
                 passwordPolicy={data.passwordPolicy}
+                initialLang={data.lang}
             />
         </StaticRouter>
     );
@@ -110,7 +115,7 @@ function renderHTML(context, data, req, res) {
         }
         res.status(context.status).send(
             `<!doctype html>
-    <html lang="pl">
+    <html lang="${data.lang || 'pl'}">
     <head>
         <meta http-equiv="X-UA-Compatible" content="IE=edge" />
         <meta charset="utf-8" />
@@ -119,7 +124,7 @@ function renderHTML(context, data, req, res) {
         <meta property="og:type"               content="website" />
         <meta property="og:title"              content="Colouring ${config.cityName}" />
         <meta property="og:description"        content="Colouring ${config.cityName} to otwarta platforma badawcza gromadząca dane przestrzenne o budynkach w Polsce." />
-        <meta property="og:locale"             content="pl_PL" />
+        <meta property="og:locale"             content="${data.lang === 'en' ? 'en_GB' : 'pl_PL'}" />
         ${ogImageTag}
 
         <link rel="manifest" href="site.webmanifest">

@@ -7,8 +7,10 @@ import { SpinnerIcon } from '../../../components/icons';
 import InfoBox from '../../../components/info-box';
 import SupporterLogos from '../../../components/supporter-logos';
 import { ccConfig as config } from '../../../config/ccConfig';
+import { useTranslation } from '../../../i18n';
 
 export const SignUp: React.FC = () => {
+    const { t } = useTranslation();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | undefined>(undefined);
     const [submittedMessage, setSubmittedMessage] = useState<string | undefined>(undefined);
@@ -26,7 +28,7 @@ export const SignUp: React.FC = () => {
             setError(undefined);
             const normalized = email.trim();
             if (normalized.toLowerCase() !== confirmEmail.trim().toLowerCase()) {
-                setError('Podane adresy e-mail nie są identyczne.');
+                setError(t('auth.signup.emailMismatch'));
                 return;
             }
 
@@ -40,19 +42,16 @@ export const SignUp: React.FC = () => {
                     setError(res.error);
                 } else {
                     setSubmittedEmail(normalized);
-                    setSubmittedMessage(
-                        res.message ||
-                        'Jeśli podany adres e-mail może zostać użyty do rejestracji, wysłaliśmy na niego wiadomość z dalszymi instrukcjami.'
-                    );
+                    setSubmittedMessage(res.message || t('auth.signup.defaultSubmitted'));
                 }
             } catch (err: any) {
-                const msg = err?.data?.error || err?.message || 'Wystąpił nieoczekiwany błąd.';
+                const msg = err?.data?.error || err?.message || t('common.errors.unexpected');
                 setError(msg);
             } finally {
                 setIsLoading(false);
             }
         },
-        [email, confirmEmail, isLoading, submittedMessage]
+        [email, confirmEmail, isLoading, submittedMessage, t]
     );
 
     const handleRetryEmail = () => {
@@ -61,46 +60,46 @@ export const SignUp: React.FC = () => {
         setError(undefined);
     };
 
-    const msgName = `Welcome to Colouring ${config.cityName}. You're one of the first people to sign up!`;
+    const msgName = t('auth.signup.welcome', { cityName: config.cityName });
     const issuesURL = `${config.githubURL}/issues`;
     const discussURL = `${config.githubURL}/discussions`;
 
     return (
         <article>
             <section className="main-col">
-                <h1 className="h2">Sign up</h1>
+                <h1 className="h2">{t('auth.signup.title')}</h1>
                 <InfoBox msg={msgName}>
-                    <br />Please <a href={discussURL}>discuss suggestions for improvements</a> and {' '}
-                    <a href={issuesURL}>report issues or problems</a>.
+                    <br />{t('auth.login.feedbackPrefix')}{' '}
+                    <a href={discussURL}>{t('auth.login.discussLink')}</a>{' '}
+                    {t('auth.login.feedbackAnd')}{' '}
+                    <a href={issuesURL}>{t('auth.login.issuesLink')}</a>.
                 </InfoBox>
                 {submittedMessage ? (
                     <div>
-                        <h2 className="h4">Sprawdź swoją skrzynkę e-mail</h2>
+                        <h2 className="h4">{t('auth.signup.checkInboxTitle')}</h2>
                         <InfoBox msg={submittedMessage} />
                         <p className="text-muted">
-                            Wysłano dla adresu: <strong>{submittedEmail}</strong>
+                            {t('auth.signup.sentToPrefix')} <strong>{submittedEmail}</strong>
                         </p>
                         <div className="buttons-container with-space">
                             <Link to="/login.html" className="btn btn-primary">
-                                Przejdź do logowania
+                                {t('auth.signup.goToLogin')}
                             </Link>
                             <button
                                 type="button"
                                 className="btn btn-outline-secondary"
                                 onClick={handleRetryEmail}
                             >
-                                Literówka w adresie? Popraw
+                                {t('auth.signup.retryEmail')}
                             </button>
                         </div>
                     </div>
                 ) : (
                     <>
-                        <p>
-                            Podaj swój adres e-mail. Wyślemy na niego jednorazowy link, dzięki któremu wybierzesz pseudonim i hasło oraz utworzysz konto.
-                        </p>
+                        <p>{t('auth.signup.intro')}</p>
                         {error && <ErrorBox msg={error} />}
                         <form onSubmit={onSubmit}>
-                            <label htmlFor="email">Email*</label>
+                            <label htmlFor="email">{t('auth.signup.emailLabel')}</label>
                             <input
                                 name="email"
                                 id="email"
@@ -108,13 +107,13 @@ export const SignUp: React.FC = () => {
                                 type="email"
                                 value={email}
                                 onChange={e => setEmail(e.target.value)}
-                                placeholder="user@example.org"
+                                placeholder={t('auth.signup.emailPlaceholder')}
                                 required
                                 maxLength={254}
                             />
-                            <InfoBox msg="Rejestracja wymaga adresu e-mail w jednej z dozwolonych domen instytucjonalnych. Link rejestracyjny jest ważny przez 2 godziny." />
+                            <InfoBox msg={t('auth.signup.domainInfo')} />
 
-                            <label htmlFor="confirm_email">Confirm email*</label>
+                            <label htmlFor="confirm_email">{t('auth.signup.confirmEmailLabel')}</label>
                             <input
                                 name="confirm_email"
                                 id="confirm_email"
@@ -130,16 +129,16 @@ export const SignUp: React.FC = () => {
                                 <input
                                     type="submit"
                                     disabled={isLoading}
-                                    value={isLoading ? 'Wysyłanie...' : 'Wyślij link rejestracyjny'}
+                                    value={isLoading ? t('auth.signup.submitting') : t('auth.signup.submit')}
                                     className="btn btn-primary"
                                 />
-                                {isLoading && <span><SpinnerIcon />Wysyłanie wiadomości...</span>}
+                                {isLoading && <span><SpinnerIcon />{t('auth.signup.submittingSpinner')}</span>}
                             </div>
 
-                            Do you already have an account?
+                            {t('auth.signup.haveAccountPrompt')}
 
                             <div className="buttons-container with-space">
-                                <Link to="/login.html" className="btn btn-outline-dark">Log in</Link>
+                                <Link to="/login.html" className="btn btn-outline-dark">{t('auth.signup.loginButton')}</Link>
                             </div>
                         </form>
                     </>

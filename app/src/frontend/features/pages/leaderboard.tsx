@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { leaderboardApi } from '../../api';
 import type { Leader } from '../../api';
+import { useTranslation } from '../../i18n';
 
 export const LeaderboardPage: React.FC = () => {
+    const { t, lang } = useTranslation();
     const [leaders, setLeaders] = useState<Leader[]>([]);
     const [fetching, setFetching] = useState<boolean>(false);
     const [numberLimit, setNumberLimit] = useState<number>(10);
@@ -42,9 +44,9 @@ export const LeaderboardPage: React.FC = () => {
     return (
         <article>
             <section className="main-col">
-                <h1 className="h2">Leaderboard</h1>
+                <h1 className="h2">{t('pages.leaderboard.title')}</h1>
                 <form>
-                    <label>Select number of users to be displayed</label>
+                    <label>{t('pages.leaderboard.selectNumber')}</label>
                     <div className="form-group">
                         <div className="form-check-inline">
                             <input
@@ -71,7 +73,7 @@ export const LeaderboardPage: React.FC = () => {
                             <label className="form-check-label" htmlFor="number_100">100</label>
                         </div>
                     </div>
-                    <label>Select time period</label>
+                    <label>{t('pages.leaderboard.selectTimePeriod')}</label>
                     <div className="form-group">
                         <div className="form-check-inline">
                             <input
@@ -83,7 +85,7 @@ export const LeaderboardPage: React.FC = () => {
                                 onChange={handleTimeLimitChange}
                                 checked={timeLimit === -1}
                             />
-                            <label className="form-check-label" htmlFor="time_all">All time</label>
+                            <label className="form-check-label" htmlFor="time_all">{t('pages.leaderboard.allTime')}</label>
                         </div>
                         <div className="form-check-inline">
                             <input
@@ -95,7 +97,7 @@ export const LeaderboardPage: React.FC = () => {
                                 onChange={handleTimeLimitChange}
                                 checked={timeLimit === 7}
                             />
-                            <label className="form-check-label" htmlFor="time_7">Last 7 days</label>
+                            <label className="form-check-label" htmlFor="time_7">{t('pages.leaderboard.last7Days')}</label>
                         </div>
                         <div className="form-check-inline">
                             <input
@@ -107,7 +109,7 @@ export const LeaderboardPage: React.FC = () => {
                                 onChange={handleTimeLimitChange}
                                 checked={timeLimit === 30}
                             />
-                            <label className="form-check-label" htmlFor="time_30">Last 30 days</label>
+                            <label className="form-check-label" htmlFor="time_30">{t('pages.leaderboard.last30Days')}</label>
                         </div>
                     </div>
                 </form>
@@ -115,8 +117,8 @@ export const LeaderboardPage: React.FC = () => {
                     <thead>
                         <tr>
                             <th scope="col">#</th>
-                            <th scope="col">Username</th>
-                            <th scope="col">Contributions</th>
+                            <th scope="col">{t('pages.leaderboard.colUsername')}</th>
+                            <th scope="col">{t('pages.leaderboard.colContributions')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -124,7 +126,7 @@ export const LeaderboardPage: React.FC = () => {
                             <tr key={u.username}>
                                 <th scope="row">{i + 1}</th>
                                 <td>{u.username}</td>
-                                <td>{u.number_edits.toLocaleString()}</td>
+                                <td>{u.number_edits.toLocaleString(lang === 'pl' ? 'pl-PL' : 'en-GB')}</td>
                             </tr>
                         ))}
                     </tbody>

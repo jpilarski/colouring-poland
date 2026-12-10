@@ -28,6 +28,7 @@ hydrate(
             user_verified={data.user_verified}
             revisionId={data.latestRevisionId}
             passwordPolicy={data.passwordPolicy}
+            initialLang={data.lang}
         />
     </BrowserRouter>,
     document.getElementById('root')

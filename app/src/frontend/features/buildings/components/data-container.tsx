@@ -21,6 +21,7 @@ import './data-container.css';
 import { dataFields } from '../../../config/data-fields-config';
 
 import { EditHistoryLatest } from '../history/edit-history-latest';
+import { LanguageContext } from '../../../i18n';
 
 interface DataContainerProps {
     title: string;
@@ -62,6 +63,9 @@ export type DataContainerType = React.ComponentType<DataContainerProps>;
  */
 const withCopyEdit: (wc: React.ComponentType<CategoryViewProps>) => DataContainerType = (WrappedComponent: React.ComponentType<CategoryViewProps>) => {
     return class DataContainer extends React.Component<DataContainerProps, DataContainerState> {
+        static contextType = LanguageContext;
+        context!: React.ContextType<typeof LanguageContext>;
+
         constructor(props) {
             super(props);
 
@@ -239,13 +243,13 @@ const withCopyEdit: (wc: React.ComponentType<CategoryViewProps>) => DataContaine
 
         async handleSaveAdd(slug: string, newItem: any) {
             if (this.props.building[slug] != undefined && !Array.isArray(this.props.building[slug])) {
-                this.setState({ error: 'Unexpected error' });
+                this.setState({ error: this.context.t('common.errors.unexpected') });
                 console.error(`Trying to add a new item to a field (${slug}) which is not an array`);
                 return;
             }
 
             if (this.isEdited()) {
-                this.setState({ error: 'Cannot save a new record when there are unsaved edits to existing records' });
+                this.setState({ error: this.context.t('buildings.dataContainer.unsavedAddError') });
                 return;
             }
 
@@ -258,7 +262,7 @@ const withCopyEdit: (wc: React.ComponentType<CategoryViewProps>) => DataContaine
 
         async handleSaveChange(slug: string, value: any) {
             if (this.isEdited()) {
-                this.setState({ error: 'Cannot change this value when there are other unsaved edits. Save or discard the other edits first.' });
+                this.setState({ error: this.context.t('buildings.dataContainer.unsavedChangeError') });
                 return;
             }
 
@@ -305,6 +309,7 @@ const withCopyEdit: (wc: React.ComponentType<CategoryViewProps>) => DataContaine
         }
 
         render() {
+            const { t } = this.context;
             const currentBuilding = this.getEditedBuilding();
 
             const values_to_copy = {};
@@ -335,9 +340,9 @@ const withCopyEdit: (wc: React.ComponentType<CategoryViewProps>) => DataContaine
                             this.props.help && !copy.copying ?
                                 <a
                                     className="icon-button help"
-                                    title="Find out more"
+                                    title={t('common.actions.findOutMore')}
                                     href={this.props.help}>
-                                    About
+                                    {t('common.actions.about')}
                                 </a>
                                 : null
                         }
@@ -356,7 +361,7 @@ const withCopyEdit: (wc: React.ComponentType<CategoryViewProps>) => DataContaine
                                                 <NavLink
                                                     className="icon-button history"
                                                     to={`/${this.props.mode}/${this.props.cat}/${this.props.building.lokalizacja_id_budynku}/history`}
-                                                >Edit History</NavLink>
+                                                >{t('buildings.dataContainer.editHistory')}</NavLink>
                                                 <ViewEditControl
                                                     cat={this.props.cat}
                                                     mode={this.props.mode}
@@ -372,11 +377,11 @@ const withCopyEdit: (wc: React.ComponentType<CategoryViewProps>) => DataContaine
                     </ContainerHeader>
                     <div className="section-body">
                         <InfoBox>
-                            {this.props.intro}&nbsp;
-                            {(this.props.title !== "Community") ?
-                                "Can you help us capture and verify this information?"
+                            {this.props.intro}{this.props.intro ? ' ' : ''}
+                            {(this.props.cat !== 'community') ?
+                                t('buildings.dataContainer.helpUsPrompt')
                                 :
-                                ""
+                                ''
                             }
                         </InfoBox>
                         <EditHistoryLatest
@@ -420,7 +425,7 @@ const withCopyEdit: (wc: React.ComponentType<CategoryViewProps>) => DataContaine
                                                                 disabled={!edited}
                                                                 aria-disabled={!edited}
                                                             >
-                                                                Save edits
+                                                                {t('buildings.dataContainer.saveEdits')}
                                                             </button>
                                                             {
                                                                 edited ?
@@ -429,7 +434,7 @@ const withCopyEdit: (wc: React.ComponentType<CategoryViewProps>) => DataContaine
                                                                         className="btn btn-warning"
                                                                         onClick={this.handleReset}
                                                                     >
-                                                                        Discard edits
+                                                                        {t('buildings.dataContainer.discardEdits')}
                                                                     </button> :
                                                                     null
                                                             }
@@ -456,7 +461,7 @@ const withCopyEdit: (wc: React.ComponentType<CategoryViewProps>) => DataContaine
                                             onMapColourScale={this.props.onMapColourScale}
                                         />
                                     </form> :
-                                    <InfoBox msg="Select a building to add, view or amend the data"></InfoBox>
+                                    <InfoBox msg={t('buildings.dataContainer.selectBuilding')}></InfoBox>
                         }
                         <hr />
                     </div>

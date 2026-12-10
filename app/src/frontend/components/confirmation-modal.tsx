@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 
 import './confirmation-modal.css';
+import { useTranslation } from '../i18n';
 
 interface ConfirmationModalProps {
     show: boolean;
@@ -16,12 +17,14 @@ interface ConfirmationModalProps {
 }
 
 const ConfirmationModal: React.FunctionComponent<ConfirmationModalProps> = ({
-    confirmButtonText = 'OK',
+    confirmButtonText,
     confirmButtonClass = 'btn-primary',
     cancelButtonClass = 'btn-outline-secondary',
     ...props
 }) => {
+    const { t } = useTranslation();
     const { show, onCancel } = props;
+    const effectiveConfirmText = confirmButtonText ?? t('common.actions.ok');
 
     useEffect(() => {
         if (!show) return;
@@ -54,7 +57,7 @@ const ConfirmationModal: React.FunctionComponent<ConfirmationModalProps> = ({
                         <button
                             type="button"
                             className="btn-close"
-                            aria-label="Close"
+                            aria-label={t('common.actions.close')}
                             onClick={() => onCancel()}
                         />
                     </div>
@@ -67,13 +70,13 @@ const ConfirmationModal: React.FunctionComponent<ConfirmationModalProps> = ({
                             type="button"
                             className={`btn ${cancelButtonClass}`}
                             onClick={() => onCancel()}
-                        >Cancel</button>
+                        >{t('common.actions.cancel')}</button>
                         <button
                             type="button"
                             className={`btn ${confirmButtonClass}`}
                             disabled={Boolean(props.confirmDisabled)}
                             onClick={() => props.onConfirm()}
-                        >{confirmButtonText}</button>
+                        >{effectiveConfirmText}</button>
                     </div>
                 </div>
             </div>

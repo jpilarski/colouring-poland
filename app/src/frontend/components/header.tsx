@@ -7,6 +7,7 @@ import { Logo } from './logo';
 import { WithSeparator } from './with-separator';
 import { useAuth } from '../features/auth/auth-context';
 import { ccConfig as config } from '../config/ccConfig';
+import { TranslationKey, TranslationParams, useTranslation } from '../i18n';
 
 interface MenuLink {
     to: string;
@@ -16,7 +17,9 @@ interface MenuLink {
     note?: string;
 }
 
-function getCurrentMenuLinks(username: string | undefined): MenuLink[][] {
+type TranslateFn = (key: TranslationKey, params?: TranslationParams) => string;
+
+function getCurrentMenuLinks(username: string | undefined, t: TranslateFn): MenuLink[][] {
     return [
         [
             ...(
@@ -24,17 +27,17 @@ function getCurrentMenuLinks(username: string | undefined): MenuLink[][] {
                     [
                         {
                             to: "/my-account.html",
-                            text: `Account (${username})`
+                            text: t('common.nav.account', { username })
                         }
                     ] :
                     [
                         {
                             to: "/login.html",
-                            text: "Log in"
+                            text: t('common.nav.logIn')
                         },
                         {
                             to: "/sign-up.html",
-                            text: "Sign up"
+                            text: t('common.nav.signUp')
                         }
                     ]
             )
@@ -42,110 +45,110 @@ function getCurrentMenuLinks(username: string | undefined): MenuLink[][] {
         [
             {
                 to: "/view/categories",
-                text: "View Maps"
+                text: t('common.nav.viewMaps')
             },
             {
                 to: "/edit/categories",
-                text: "Edit Maps"
+                text: t('common.nav.editMaps')
             },
             {
                 to: "/data-extracts.html",
-                text: "Download data"
+                text: t('common.nav.downloadData')
             },
             {
                 to: "https://github.com/colouring-cities/manual/wiki",
-                text: "Colouring Cities Open Manual/Wiki",
+                text: t('common.nav.openManual'),
                 disabled: false,
                 external: true
             },
             {
                 to: config.githubURL,
-                text: "Open code",
+                text: t('common.nav.openCode'),
                 external: true
             },
             {
                 to: "https://colouringcities.org/impact-studies",
-                text: "Impact Study Showcase",
+                text: t('common.nav.impactStudies'),
                 external: true
             },
         ],
         [
             {
                 to: "https://github.com/colouring-cities/manual/wiki/A.-ABOUT",
-                text: "About the Colouring Cities Research Programme",
+                text: t('common.nav.aboutCcrp'),
                 external: true
             },
             {
                 to: config.manualURL,
-                text: "About the Colouring " + config.cityName + " Project",
+                text: t('common.nav.aboutProject', { cityName: config.cityName }),
                 external: true
             },
             {
                 to: "https://github.com/colouring-cities/manual/wiki/M3.1-News",
-                text: "Colouring Cities development news",
+                text: t('common.nav.devNews'),
                 external: true
             },
             {
                 to: "https://github.com/colouring-cities/manual/wiki/How‐to‐use-Platform-Guides",
-                text: "How to Use",
+                text: t('common.nav.howToUse'),
                 external: true
             },
             {
                 to: "https://github.com/colouring-cities/manual/wiki/E1.--DATA",
-                text: "Data Categories",
+                text: t('common.nav.dataCategories'),
                 external: true
             },
             {
                 to: "/contact.html",
-                text: "Who's Involved?"
+                text: t('common.nav.whosInvolved')
             },
             {
                 to: "https://github.com/colouring-cities/manual/wiki/ETHICAL-FRAMEWORK",
-                text: "Ethical Framework",
+                text: t('common.nav.ethicalFramework'),
                 external: true
             }
         ],
         [
             {
                 to: "/leaderboard.html",
-                text: "Top Contributors"
+                text: t('common.nav.topContributors')
             },
             {
                 to: config.githubURL + "/discussions",
-                text: "Technical Discussion Forum (GitHub)",
+                text: t('common.nav.techForum'),
                 external: true
             },
         ],
         [
             {
                 to: "/privacy-policy.html",
-                text: "Privacy Policy"
+                text: t('common.nav.privacyPolicy')
             },
             {
                 to: "https://github.com/colouring-cities/manual/wiki/F2.-PROTOCOLS-&-CODES-OF-CONDUCT#ccrp-contributor--data-user-data-accuracy--ethical-use-agreement",
-                text: "Contributor & Data User Data Accuracy & Ethical Use Agreement",
+                text: t('common.nav.contributorAgreement'),
                 external: true
             },
             {
                 to: "https://github.com/colouring-cities/manual/wiki/F2.-PROTOCOLS-&-CODES-OF-CONDUCT#ccrp-contributor-code-of-conduct",
-                text: "Code of Conduct",
+                text: t('common.nav.codeOfConduct'),
                 external: true
             },
             {
                 to: "https://github.com/colouring-cities/manual/wiki/F2.-PROTOCOLS-&-CODES-OF-CONDUCT#ccrp-equality-diversity-and-inclusion-policy",
-                text: "Equality, Diversity and Inclusion",
+                text: t('common.nav.ediPolicy'),
                 external: true
             },
             {
                 to: "https://github.com/colouring-cities/manual/wiki/F2.-PROTOCOLS-&-CODES-OF-CONDUCT#ccrp-protocols-for-international-academic-partners",
-                text: "CCRP Academic Partner Protocols",
+                text: t('common.nav.academicProtocols'),
                 external: true
             },
         ],
         [
             {
                 to: "/contact.html",
-                text: "Contact"
+                text: t('common.nav.contact')
             },
         ],
     ];
@@ -153,8 +156,9 @@ function getCurrentMenuLinks(username: string | undefined): MenuLink[][] {
 
 const Menu: React.FC<{ onNavigate: () => void }> = ({ onNavigate }) => {
     const { user } = useAuth();
+    const { t } = useTranslation();
 
-    const menuLinkSections = getCurrentMenuLinks(user?.username);
+    const menuLinkSections = getCurrentMenuLinks(user?.username, t);
     return (
         <WithSeparator separator={<hr />}>
             {menuLinkSections.map((section, idx) =>
@@ -198,6 +202,7 @@ const LinkStub: React.FC<{ note: string }> = ({ note, children }) => (
 export const Header: React.FC<{
     animateLogo: boolean;
 }> = ({ animateLogo }) => {
+    const { t } = useTranslation();
     const [collapseMenu, setCollapseMenu] = useState(true);
     const navRef = useRef<HTMLElement>(null);
 
@@ -217,8 +222,8 @@ export const Header: React.FC<{
                     <Logo variant={animateLogo ? 'animated' : 'default'} />
                 </NavLink>
                 <button className="navbar-toggler" type="button"
-                    onClick={toggleCollapse} aria-expanded={!collapseMenu} aria-label="Toggle navigation">
-                    Menu&nbsp;
+                    onClick={toggleCollapse} aria-expanded={!collapseMenu} aria-label={t('common.nav.toggleNavigation')}>
+                    {t('common.nav.menu')}&nbsp;
                     {
                         collapseMenu ?
                             <span className="navbar-toggler-icon"></span>

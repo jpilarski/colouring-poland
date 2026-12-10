@@ -7,6 +7,8 @@ import InfoBox from '../../../components/info-box';
 import { allFieldsConfig } from '../../../config/data-fields-config';
 
 import DataEntry from '../inputs/data-entry';
+import { categoriesConfig, Category } from '../../../config/categories-config';
+import { useTranslation } from '../../../i18n';
 
 export interface MultiEditStatus {
     type: 'info' | 'error';
@@ -19,19 +21,21 @@ interface MultiEditProps {
 }
 
 const MultiEdit: React.FC<MultiEditProps> = (props) => {
+    const { t } = useTranslation();
     const [data, error] = useMultiEditData();
+    const categoryName = categoriesConfig[props.category as Category]?.name ?? props.category;
 
     return (
         <section className='data-section'>
             <header className={`section-header view ${props.category} background-${props.category}`}>
-                <h2 className="h2">Paste {props.category} data</h2>
+                <h2 className="h2">{t('buildings.multiEdit.pasteTitle', { category: categoryName })}</h2>
             </header>
             <div className="section-body">
                 <form>
                     {
                         error ?
                             <ErrorBox msg={error} /> :
-                            <InfoBox msg='Click buildings one at a time to colour using the data below' />
+                            <InfoBox msg={t('buildings.multiEdit.clickBuildingsHint')} />
                     }
                     {
                         props.status?.type === 'error' &&
@@ -46,7 +50,7 @@ const MultiEdit: React.FC<MultiEditProps> = (props) => {
                         Object.keys(data).map((key => (
                             <DataEntry
                                 key={key}
-                                title={allFieldsConfig[key]?.title ?? `Unknown field (${key})`}
+                                title={allFieldsConfig[key]?.title ?? t('buildings.multiEdit.unknownField', { key })}
                                 slug={key}
                                 disabled={true}
                                 value={data[key]}
@@ -55,8 +59,8 @@ const MultiEdit: React.FC<MultiEditProps> = (props) => {
                     }
                 </form>
                 <form className='buttons-container'>
-                    <Link to={`/view/${props.category}`} className='btn btn-secondary'>Back to view</Link>
-                    <Link to={`/edit/${props.category}`} className='btn btn-secondary'>Back to edit</Link>
+                    <Link to={`/view/${props.category}`} className='btn btn-secondary'>{t('buildings.multiEdit.backToView')}</Link>
+                    <Link to={`/edit/${props.category}`} className='btn btn-secondary'>{t('buildings.multiEdit.backToEdit')}</Link>
                 </form>
             </div>
         </section>

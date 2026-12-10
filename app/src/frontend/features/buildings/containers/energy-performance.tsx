@@ -2,11 +2,13 @@ import React, { Fragment } from 'react';
 import { CategoryViewProps } from './category-view-props';
 import withCopyEdit from '../components/data-container';
 import InfoBox from '../../../components/info-box';
+import { useTranslation } from '../../../i18n';
 
 const EnergyPerformanceView: React.FunctionComponent<CategoryViewProps> = (props) => {
+    const { t } = useTranslation();
     return (
         <Fragment>
-            <InfoBox>This section has been cleared and is awaiting new data structures.</InfoBox>
+            <InfoBox>{t('buildings.categories.inactiveNotice')}</InfoBox>
         </Fragment>
     );
 };

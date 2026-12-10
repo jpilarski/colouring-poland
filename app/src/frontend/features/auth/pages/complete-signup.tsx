@@ -8,8 +8,10 @@ import { SpinnerIcon } from '../../../components/icons';
 import InfoBox from '../../../components/info-box';
 import { PasswordChecklist, isPasswordValid } from '../components/password-checklist';
 import { UsernameChecklist, isUsernameValid } from '../components/username-checklist';
+import { useTranslation } from '../../../i18n';
 
 export const CompleteSignUp: React.FC<RouteComponentProps> = (props) => {
+    const { t } = useTranslation();
     const [token, setToken] = useState<string | null>(null);
     const [tokenStatus, setTokenStatus] = useState<'checking' | 'valid' | 'invalid'>('checking');
     const [tokenError, setTokenError] = useState<string | undefined>(undefined);
@@ -127,7 +129,7 @@ export const CompleteSignUp: React.FC<RouteComponentProps> = (props) => {
                         </p>
                         {error && <ErrorBox msg={error} />}
                         <form onSubmit={handleSubmit}>
-                            <label htmlFor="username">Username*</label>
+                            <label htmlFor="username">{t('auth.completeSignup.usernameLabel')}</label>
                             <input
                                 name="username"
                                 id="username"
@@ -140,11 +142,11 @@ export const CompleteSignUp: React.FC<RouteComponentProps> = (props) => {
                                 minLength={4}
                                 maxLength={30}
                                 pattern="\w+"
-                                title="Usernames can contain only letters, numbers and the underscore"
+                                title={t('auth.completeSignup.usernamePatternTitle')}
                             />
                             <UsernameChecklist username={username} />
 
-                            <label htmlFor="password">Password*</label>
+                            <label htmlFor="password">{t('auth.completeSignup.passwordLabel')}</label>
                             <input
                                 name="password"
                                 id="password"
@@ -168,7 +170,7 @@ export const CompleteSignUp: React.FC<RouteComponentProps> = (props) => {
                                     onChange={e => setShowPassword(e.target.checked)}
                                 />
                                 <label className="form-check-label" htmlFor="show_password">
-                                    Show password?
+                                    {t('auth.completeSignup.showPassword')}
                                 </label>
                             </div>
 
@@ -183,10 +185,11 @@ export const CompleteSignUp: React.FC<RouteComponentProps> = (props) => {
                                     required
                                 />
                                 <label className="form-check-label" htmlFor="confirm_conditions">
-                                    I confirm that I have read and agree to the {' '}
-                                    <Link to="/privacy-policy.html">privacy policy</Link>,{' and the '}
-                                    <a href="https://github.com/colouring-cities/manual/wiki/F2.-PROTOCOLS-&-CODES-OF-CONDUCT#ccrp-contributor--data-user-data-accuracy--ethical-use-agreement">
-                                        contributor & data user data accuracy & ethical use agreement
+                                    {t('auth.completeSignup.acceptPrefix')}{' '}
+                                    <Link to="/privacy-policy.html">{t('auth.completeSignup.privacyPolicyLink')}</Link>{' '}
+                                    {t('auth.completeSignup.acceptAnd')}{' '}
+                                    <a href="https://github.com/colouring-cities/manual/wiki/F2.-PROTOCOLS-&-CODES-OF-CONDUCT#ccrp-contributor--data-user-data-accuracy--ethical-use-agreement" target="_blank" rel="noopener noreferrer">
+                                        {t('auth.completeSignup.agreementLink')}
                                     </a>.
                                 </label>
                             </div>
@@ -202,7 +205,10 @@ export const CompleteSignUp: React.FC<RouteComponentProps> = (props) => {
                             </div>
 
                             <InfoBox msg="">
-                                Please also read our <a href="https://github.com/colouring-cities/manual/wiki/ETHICAL-FRAMEWORK#ccrp-data-ethics-policies">data ethics policy</a> before using or sharing our data.
+                                {t('auth.completeSignup.ethicsPrefix')}{' '}
+                                <a href="https://github.com/colouring-cities/manual/wiki/ETHICAL-FRAMEWORK#ccrp-data-ethics-policies" target="_blank" rel="noopener noreferrer">
+                                    {t('auth.completeSignup.ethicsLink')}
+                                </a>{t('auth.completeSignup.ethicsSuffix')}
                             </InfoBox>
                         </form>
                     </>
