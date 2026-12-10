@@ -8,8 +8,8 @@ const PlanningContainer: React.FunctionComponent<CategoryViewProps> = (props) =>
     return (
         <>
             <DataEntryGroup name="Krajobraz" collapsed={false}>
-                <VerifiedField slug="planowanie_typ_krajobrazu" control="select" categoryProps={props} />
-                <VerifiedField slug="planowanie_krajobraz_priorytetowy" control="logical" categoryProps={props} />
+                <VerifiedField slug="planowanie_typ_krajobrazu" control="select" categoryProps={props} disabled={true} />
+                <VerifiedField slug="planowanie_krajobraz_priorytetowy" control="logical" categoryProps={props} disabled={true} />
             </DataEntryGroup>
         </>
     );

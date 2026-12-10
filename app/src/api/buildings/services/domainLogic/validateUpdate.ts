@@ -22,6 +22,15 @@ function canEdit(key: string, allowDerived: boolean = false) {
     return config.edit || (allowDerived && config.derivedEdit);
 }
 
+export function validateFieldValue(field: string, value: any) {
+    if (Object.prototype.hasOwnProperty.call(compiledSchemas, field)) {
+        if (!compiledSchemas[field](value)) {
+            console.log('Invalid format of data sent', field, value);
+            throw new FieldTypeError('Invalid format of data sent', field);
+        }
+    }
+}
+
 export function validateFieldChange(field: string, value: any, isExternal: boolean = true) {
     if (!isDefined(field)) {
         console.log('Field does not exist', field);
@@ -34,12 +43,7 @@ export function validateFieldChange(field: string, value: any, isExternal: boole
         throw new InvalidFieldError('Field is not editable', field);
     }
 
-    if (Object.prototype.hasOwnProperty.call(compiledSchemas, field)) {
-        if (!compiledSchemas[field](value)) {
-            console.log('Invalid format of data sent', field, value);
-            throw new FieldTypeError('Invalid format of data sent', field);
-        }
-    }
+    validateFieldValue(field, value);
 }
 
 export function validateChangeSet(

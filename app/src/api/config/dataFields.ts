@@ -50,47 +50,47 @@ export interface DataFieldConfig {
 export const buildingAttributesConfig = valueType<DataFieldConfig>()({ /* eslint-disable @typescript-eslint/camelcase */
     lokalizacja_id_gml: {
         edit: false,
-        verify: true
+        verify: false
     },
     lokalizacja_lat: {
         edit: false,
-        verify: true
+        verify: false
     },
     lokalizacja_lon: {
         edit: false,
-        verify: true
+        verify: false
     },
     lokalizacja_crs: {
         edit: false,
-        verify: true
+        verify: false
     },
     lokalizacja_wysokosc_npm: {
         edit: false,
-        verify: true
+        verify: false
     },
     lokalizacja_ulica: {
         edit: false,
-        verify: true
+        verify: false
     },
     lokalizacja_numer: {
         edit: false,
-        verify: true
+        verify: false
     },
     lokalizacja_kod_pocztowy: {
         edit: false,
-        verify: true
+        verify: false
     },
     uzytkowanie_status: {
-        edit: true,
-        verify: true
+        edit: false,
+        verify: false
     },
     uzytkowanie_funkcja_ogolna: {
-        edit: true,
-        verify: true
+        edit: false,
+        verify: false
     },
     uzytkowanie_funkcja_szczegolowa: {
-        edit: true,
-        verify: true
+        edit: false,
+        verify: false
     },
     typologia_uklad_zabudowy: {
         edit: true,
@@ -125,16 +125,16 @@ export const buildingAttributesConfig = valueType<DataFieldConfig>()({ /* eslint
         verify: true
     },
     typologia_powierzchnia_parteru: {
-        edit: true,
-        verify: true
+        edit: false,
+        verify: false
     },
     typologia_wysokosc_maksymalna: {
-        edit: true,
-        verify: true
+        edit: false,
+        verify: false
     },
     typologia_zwartosc_zabudowy: {
-        edit: true,
-        verify: true
+        edit: false,
+        verify: false
     },
     konstrukcja_detal_forma_material_elewacji: {
         edit: true,
@@ -190,20 +190,21 @@ export const buildingAttributesConfig = valueType<DataFieldConfig>()({ /* eslint
         verify: true
     },
     konstrukcja_detal_forma_typ_dachu: {
-        edit: true,
-        verify: true
+        edit: false,
+        derivedEdit: true,
+        verify: false
     },
     historia_okres: {
         edit: true,
         verify: true
     },
     planowanie_typ_krajobrazu: {
-        edit: true,
-        verify: true
+        edit: false,
+        verify: false
     },
     planowanie_krajobraz_priorytetowy: {
-        edit: true,
-        verify: true
+        edit: false,
+        verify: false
     },
     zrownowazona_adaptacyjnosc_dostepnosc_niepelnosprawni: {
         edit: true,

@@ -13,14 +13,7 @@ export interface MultiSelectDataEntryProps extends BaseDataEntryProps {
 export const MultiSelectDataEntry: React.FunctionComponent<MultiSelectDataEntryProps> = (props) => {
     const slugWithModifier = props.slug + (props.slugModifier ?? '');
 
-    // Zabezpieczenie przed błędem backendu - parsowanie tekstu z bazy na natywną tablicę JS
-    let currentValues: string[];
-    if (typeof props.value === 'string') {
-        const cleaned = (props.value as string).replace(/^\{|\}$/g, '');
-        currentValues = cleaned.trim() === '' ? [] : cleaned.split(',').map(s => s.trim().replace(/^"|"$/g, ''));
-    } else {
-        currentValues = props.value || [];
-    }
+    const currentValues: string[] = Array.isArray(props.value) ? props.value : [];
 
     function handleChange(e: ChangeEvent<HTMLInputElement>) {
         const changedKey = e.target.name;

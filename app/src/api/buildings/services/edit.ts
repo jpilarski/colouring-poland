@@ -54,6 +54,7 @@ export async function editBuilding(
         let revisionId: string;
 
         if (processedAttributes) {
+            validateChangeSet(processedAttributes, false);
             const oldAttributes = await buildingDataAccess.getBuildingData(buildingId, true, t);
             const [forwardPatch, reversePatch] = compare(oldAttributes, processedAttributes);
 

@@ -6,6 +6,71 @@ import { allAttributesConfig, buildingUserAttributesConfig } from '../config/dat
 import { BaseBuilding, BuildingAttributes, BuildingUserAttributes } from '../models/building';
 import { ArgumentError, DatabaseError, NotFoundError } from '../errors';
 
+const ENUM_ARRAY_FIELDS = Object.entries(allAttributesConfig)
+    .filter(([, cfg]) => typeof cfg.sqlCast === 'string' && cfg.sqlCast.endsWith('[]'))
+    .map(([key]) => key);
+
+/**
+ * Parses PostgreSQL text array literal (returned by pg for custom ENUM[] types)
+ * into a native JS string[] while preserving quoted values, spaces, commas, and escapes.
+ */
+export function parsePgArray(value: unknown): string[] | null {
+    if (value === null || value === undefined) {
+        return null;
+    }
+    if (Array.isArray(value)) {
+        return value.map(String);
+    }
+    if (typeof value !== 'string') {
+        return null;
+    }
+
+    const trimmed = value.trim();
+    if (trimmed === '{}' || trimmed === '') {
+        return [];
+    }
+    if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
+        return [trimmed];
+    }
+
+    const inner = trimmed.slice(1, -1);
+    const result: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    let escaped = false;
+
+    for (let i = 0; i < inner.length; i++) {
+        const ch = inner[i];
+        if (escaped) {
+            current += ch;
+            escaped = false;
+        } else if (ch === '\\') {
+            escaped = true;
+        } else if (ch === '"') {
+            inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+            result.push(current);
+            current = '';
+        } else {
+            current += ch;
+        }
+    }
+    result.push(current);
+    return result;
+}
+
+function normalizeBuildingRow<T extends Record<string, any>>(row: T): T {
+    if (!row || typeof row !== 'object') {
+        return row;
+    }
+    for (const field of ENUM_ARRAY_FIELDS) {
+        if (Object.prototype.hasOwnProperty.call(row, field) && row[field] !== null && row[field] !== undefined) {
+            (row as any)[field] = parsePgArray(row[field]);
+        }
+    }
+    return row;
+}
+
 export async function getBuildingData(
     buildingId: number,
     lockForUpdate: boolean = false,
@@ -27,7 +92,7 @@ export async function getBuildingData(
         throw new DatabaseError(error?.message);
     }
 
-    return buildingData;
+    return normalizeBuildingRow(buildingData);
 }
 
 export async function insertEditHistoryRevision(
@@ -105,7 +170,7 @@ export async function updateBuildingData(
         delete buildingRow.lokalizacja_id_geometrii;
         delete buildingRow.revision_id;
 
-        return buildingRow as BuildingAttributes;
+        return normalizeBuildingRow(buildingRow) as BuildingAttributes;
     } catch (error: any) {
         throw new DatabaseError(error?.message);
     }
@@ -243,7 +308,7 @@ export async function getBuildingUserData(
  */
 export async function selectBuildingsAtPoint(lng: number, lat: number): Promise<BaseBuilding[]> {
     try {
-        return await db.manyOrNone<BaseBuilding>(
+        const rows = await db.manyOrNone<BaseBuilding>(
             `SELECT b.*
             FROM buildings as b, geometries as g
             WHERE
@@ -258,6 +323,7 @@ export async function selectBuildingsAtPoint(lng: number, lat: number): Promise<
                 )`,
             [lng, lat]
         );
+        return rows.map(row => normalizeBuildingRow(row));
     } catch (error: any) {
         console.error('Error in selectBuildingsAtPoint:', error?.code || 'UNKNOWN', error?.message || 'Unexpected error');
         throw new DatabaseError(error?.message);

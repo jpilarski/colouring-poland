@@ -3,10 +3,22 @@ import { BaseBuilding } from '../../models/building';
 import * as buildingDataAccess from '../../dataAccess/building';
 import * as verifyDataAccess from '../../dataAccess/verify';
 import { ConflictError, DatabaseError, NotFoundError, UserError } from '../../errors';
+import { validateFieldValue } from './domainLogic/validateUpdate';
 
 function canVerify(key: string): boolean {
     return Object.prototype.hasOwnProperty.call(buildingAttributesConfig, key) &&
         buildingAttributesConfig[key].verify === true;
+}
+
+export function normalizeComparableValue(value: unknown): unknown {
+    if (Array.isArray(value)) {
+        return [...value].sort((a, b) => String(a).localeCompare(String(b)));
+    }
+    return value;
+}
+
+export function areAttributeValuesEqual(left: unknown, right: unknown): boolean {
+    return JSON.stringify(normalizeComparableValue(left)) === JSON.stringify(normalizeComparableValue(right));
 }
 
 export async function verifyBuildingAttributes(buildingId: number, userId: string, patch: object) {
@@ -23,8 +35,11 @@ export async function verifyBuildingAttributes(buildingId: number, userId: strin
     for (let [key, value] of Object.entries(patch)) {
         // check key in whitelist
         if (canVerify(key)) {
-            // check value against current from database - JSON.stringify as hack for "any" data type
-            if (JSON.stringify(value) == JSON.stringify(building[key])) {
+            if (value !== null) {
+                validateFieldValue(key, value);
+            }
+            // check value against current from database (order-insensitive for ENUM[] arrays)
+            if (areAttributeValuesEqual(value, building[key])) {
                 try {
                     await verifyDataAccess.updateBuildingUserVerifiedAttribute(buildingId, userId, key, building[key]);
                     verified[key] = building[key];
@@ -62,7 +77,7 @@ export async function getBuildingVerifications(building: BaseBuilding) {
     const verified: Record<string, number> = {};
 
     for (const item of verifications) {
-        if (JSON.stringify(building[item.attribute]) == JSON.stringify(item.verified_value)) {
+        if (areAttributeValuesEqual(building[item.attribute], item.verified_value)) {
             const count = verified[item.attribute] || 0;
             verified[item.attribute] = count + 1;
         }

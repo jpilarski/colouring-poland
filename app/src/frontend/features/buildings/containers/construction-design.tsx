@@ -1,40 +1,35 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import withCopyEdit from '../components/data-container';
 import { CategoryViewProps } from './category-view-props';
 import { DataEntryGroup } from '../inputs/data-entry-group';
 import { VerifiedField } from '../inputs/verified-field';
 
+function getDerivedRoofTypePreview(pitch: number | null | undefined): 'Dach płaski' | 'Dach skośny' | null {
+    if (pitch === null || pitch === undefined) {
+        return null;
+    }
+    const numericPitch = Number(pitch);
+    if (isNaN(numericPitch)) {
+        return null;
+    }
+    return numericPitch > 5 ? 'Dach skośny' : 'Dach płaski';
+}
+
 const ConstructionContainer: React.FunctionComponent<CategoryViewProps> = (props) => {
-    const { building, onChange, edited } = props;
+    const { building, edited } = props;
 
-    // TRIGGER NA TYP DACHU - ZAWSZE ZALEŻNY OD KĄTA NACHYLENIA
-    useEffect(() => {
-        if (!edited || !onChange) return;
-
-        const kat = building.konstrukcja_detal_forma_nachylenie_dachu;
-
-        if (kat === null || kat === undefined) {
-            // Jeśli wyczyścimy kąt, bezwarunkowo zerujemy typ dachu
-            if (building.konstrukcja_detal_forma_typ_dachu !== null) {
-                onChange('konstrukcja_detal_forma_typ_dachu', null);
-            }
-        } else {
-            const numericKat = Number(kat);
-            if (!isNaN(numericKat)) {
-                if (numericKat < 5) {
-                    // Mniej niż 5 stopni -> 'Dach płaski'
-                    if (building.konstrukcja_detal_forma_typ_dachu !== 'Dach płaski') {
-                        onChange('konstrukcja_detal_forma_typ_dachu', 'Dach płaski');
-                    }
-                } else if (numericKat >= 5) {
-                    // Więcej lub równe 5 stopni -> 'Dach skośny'
-                    if (building.konstrukcja_detal_forma_typ_dachu !== 'Dach skośny') {
-                        onChange('konstrukcja_detal_forma_typ_dachu', 'Dach skośny');
-                    }
-                }
+    // Preview derived roof type locally while editing pitch without mutating form payload (computed server-side)
+    const roofTypeCategoryProps: CategoryViewProps = edited
+        ? {
+            ...props,
+            building: {
+                ...building,
+                konstrukcja_detal_forma_typ_dachu: getDerivedRoofTypePreview(
+                    building.konstrukcja_detal_forma_nachylenie_dachu
+                )
             }
         }
-    }, [building.konstrukcja_detal_forma_nachylenie_dachu, building.konstrukcja_detal_forma_typ_dachu, edited, onChange]);
+        : props;
 
     return (
         <>
@@ -46,8 +41,7 @@ const ConstructionContainer: React.FunctionComponent<CategoryViewProps> = (props
             </DataEntryGroup>
 
             <DataEntryGroup name="Konfiguracja Dachu" collapsed={false}>
-                {/* POLE ZAWSZE ZABLOKOWANE: disabled={true} hardcodowane żeby uniknąć nadpisywania z props */}
-                <VerifiedField slug="konstrukcja_detal_forma_typ_dachu" categoryProps={props} disabled={true} />
+                <VerifiedField slug="konstrukcja_detal_forma_typ_dachu" categoryProps={roofTypeCategoryProps} disabled={true} />
                 <VerifiedField
                     slug="konstrukcja_detal_forma_nachylenie_dachu"
                     categoryProps={props}
