@@ -12,6 +12,7 @@ router.route('/me')
     .get(userController.getCurrentUser)
     .delete(userController.deleteCurrentUser);
 
+router.get('/me/export', userController.exportCurrentUserData);
 router.post('/me/logout-all', userController.logoutAllDevices);
 router.delete('/me/api-key', userController.revokeApiKey);
 router.put('/me/password', passwordResetLimiter, userController.changeCurrentUserPassword);

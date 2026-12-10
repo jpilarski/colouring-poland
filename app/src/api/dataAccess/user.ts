@@ -674,3 +674,112 @@ export async function updateUserPassword(
         }
     });
 }
+
+export interface UserExportProfileRow {
+    user_id: string;
+    username: string;
+    email: string | null;
+    registered: string;
+    last_login_at: string | null;
+    password_last_changed: string | null;
+    has_api_key: boolean;
+}
+
+export interface UserExportEditRow {
+    log_id: string | number;
+    log_timestamp: string;
+    lokalizacja_id_budynku: number;
+    forward_patch: Record<string, unknown>;
+    reverse_patch: Record<string, unknown>;
+}
+
+export interface UserExportVerificationRow {
+    lokalizacja_id_budynku: number;
+    attribute: string;
+    verified_value: unknown;
+    verification_timestamp: string;
+}
+
+export interface UserExportActivityRow {
+    event_timestamp: string;
+    event_type: string;
+    ip_address: string | null;
+    user_agent: string | null;
+}
+
+export interface UserExportData {
+    profile: UserExportProfileRow;
+    edits: UserExportEditRow[];
+    verifications: UserExportVerificationRow[];
+    account_activity: UserExportActivityRow[];
+}
+
+export async function selectUserExportData(userId: string): Promise<UserExportData | undefined> {
+    const profile = await db.oneOrNone<UserExportProfileRow>(
+        `SELECT
+            user_id,
+            username,
+            email,
+            registered,
+            last_login_at,
+            password_last_changed,
+            (api_key IS NOT NULL) AS has_api_key
+        FROM users
+        WHERE user_id = $1::uuid
+          AND NOT is_deleted
+          AND is_active
+          AND NOT is_blocked`,
+        [userId]
+    );
+    if (!profile) {
+        return undefined;
+    }
+
+    const [edits, verifications, account_activity] = await Promise.all([
+        db.manyOrNone<UserExportEditRow>(
+            `SELECT
+                log_id,
+                log_timestamp,
+                lokalizacja_id_budynku,
+                forward_patch,
+                reverse_patch
+            FROM logs
+            WHERE user_id = $1::uuid
+            ORDER BY log_timestamp DESC
+            LIMIT 5000`,
+            [userId]
+        ),
+        db.manyOrNone<UserExportVerificationRow>(
+            `SELECT
+                lokalizacja_id_budynku,
+                attribute,
+                verified_value,
+                verification_timestamp
+            FROM building_verification
+            WHERE user_id = $1::uuid
+            ORDER BY verification_timestamp DESC
+            LIMIT 5000`,
+            [userId]
+        ),
+        db.manyOrNone<UserExportActivityRow>(
+            `SELECT
+                event_timestamp,
+                event_type,
+                ip_address::text AS ip_address,
+                user_agent
+            FROM audit_logs
+            WHERE user_id = $1::uuid
+              AND (event_type LIKE 'AUTH_%' OR event_type LIKE 'ACCOUNT_%')
+            ORDER BY event_timestamp DESC
+            LIMIT 5000`,
+            [userId]
+        )
+    ]);
+
+    return {
+        profile,
+        edits: edits ?? [],
+        verifications: verifications ?? [],
+        account_activity: account_activity ?? []
+    };
+}

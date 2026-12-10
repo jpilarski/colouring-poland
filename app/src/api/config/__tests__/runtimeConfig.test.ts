@@ -75,7 +75,7 @@ describe('runtimeConfig environment parser', () => {
         expect(getServerHost()).toBe('127.0.0.1');
         expect(getServerPort()).toBe(3000);
         expect(getApiJsonBodyLimit()).toBe('100kb');
-        expect(getDataExtractsUrlPrefix()).toBe('/downloads/');
+        expect(getDataExtractsUrlPrefix()).toBe('/api/extracts/');
         expect(getSessionMaxAgeHours()).toBe(12);
         expect(getSessionAbsoluteMaxAgeHours()).toBe(168);
         expect(getSessionPruneIntervalSeconds()).toBe(900);

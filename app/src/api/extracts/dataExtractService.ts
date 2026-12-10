@@ -1,5 +1,5 @@
 import path from 'path';
-import { getDataExtractsUrlPrefix } from '../config/runtimeConfig';
+import { getDataExtractsDir } from '../config/runtimeConfig';
 
 import {
     DataExtractRow,
@@ -11,6 +11,12 @@ export interface DataExtract {
     extract_id: number;
     extracted_on: Date;
     download_path: string;
+}
+
+export interface ExtractFileInfo {
+    extract_id: number;
+    fileName: string;
+    filePath: string;
 }
 
 async function listDataExtracts(): Promise<DataExtract[] | undefined> {
@@ -38,11 +44,47 @@ function getDataExtractFromRow(er: DataExtractRow): DataExtract {
 }
 
 function getDownloadLinkForExtract(extract: DataExtractRow): string {
-    const fileName = path.basename(extract.extract_path);
-    return `${getDataExtractsUrlPrefix()}${fileName}`;
+    return `/api/extracts/${extract.extract_id}/download`;
+}
+
+export function resolveSafeExtractFilePath(baseDir: string, rawExtractPath: string): { fileName: string; filePath: string } | undefined {
+    if (typeof baseDir !== 'string' || baseDir.trim().length === 0) {
+        return undefined;
+    }
+    const fileName = path.basename(rawExtractPath || '').trim();
+    if (!fileName || fileName === '.' || fileName === '..') {
+        return undefined;
+    }
+    const resolvedBase = path.resolve(baseDir);
+    const resolvedFile = path.resolve(resolvedBase, fileName);
+    if (resolvedFile !== resolvedBase && !resolvedFile.startsWith(resolvedBase + path.sep)) {
+        return undefined;
+    }
+    return { fileName, filePath: resolvedFile };
+}
+
+async function getExtractFileInfo(extractId: number): Promise<ExtractFileInfo | undefined> {
+    const baseDir = getDataExtractsDir();
+    if (!baseDir) {
+        return undefined;
+    }
+    const extractRecord = await selectDataExtractById(extractId);
+    if (!extractRecord) {
+        return undefined;
+    }
+    const resolved = resolveSafeExtractFilePath(baseDir, extractRecord.extract_path);
+    if (!resolved) {
+        return undefined;
+    }
+    return {
+        extract_id: extractRecord.extract_id,
+        fileName: resolved.fileName,
+        filePath: resolved.filePath
+    };
 }
 
 export {
     listDataExtracts,
-    getDataExtractById
+    getDataExtractById,
+    getExtractFileInfo
 };

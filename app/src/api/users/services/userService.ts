@@ -39,6 +39,8 @@ import {
     selectUserAuthData,
     selectUserByEmail,
     selectUserById,
+    selectUserExportData,
+    UserExportData,
     selectUserIdByAPIKey,
     selectUserPasswordLastChanged,
     softDeleteUserById,
@@ -393,6 +395,10 @@ async function getUserById(id: string): Promise<UserProfileRow | undefined> {
     return selectUserById(id);
 }
 
+async function exportUserData(id: string): Promise<UserExportData | undefined> {
+    return selectUserExportData(id);
+}
+
 async function getUserByEmail(email: string): Promise<UserEmailRow | undefined> {
     return selectUserByEmail(email);
 }
@@ -523,6 +529,7 @@ export {
     completeRegistration,
     authUser,
     getUserById,
+    exportUserData,
     getUserByEmail,
     getNewUserAPIKey,
     revokeUserAPIKey,

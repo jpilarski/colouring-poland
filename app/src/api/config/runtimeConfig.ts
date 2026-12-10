@@ -126,10 +126,18 @@ export function getApiJsonBodyLimit(): string {
 export function getDataExtractsUrlPrefix(): string {
     const raw = process.env.DATA_EXTRACTS_URL_PREFIX?.trim();
     if (!raw || raw.toLowerCase() === 'tbd') {
-        return '/downloads/';
+        return '/api/extracts/';
     }
     const withLeading = raw.startsWith('/') ? raw : `/${raw}`;
     return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+}
+
+export function getDataExtractsDir(): string | undefined {
+    const raw = process.env.DATA_EXTRACTS_DIR?.trim();
+    if (!raw || raw.toLowerCase() === 'tbd') {
+        return undefined;
+    }
+    return raw;
 }
 
 // --- Sessions ---

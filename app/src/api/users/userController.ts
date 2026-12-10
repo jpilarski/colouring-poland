@@ -418,11 +418,53 @@ const changeCurrentUserPassword = asyncController(async (req: express.Request, r
     }
 });
 
+const exportCurrentUserData = asyncController(async (req: express.Request, res: express.Response) => {
+    setNoStoreHeaders(res);
+    if (!req.session.user_id) {
+        void logAuditEvent({
+            eventType: AUDIT_EVENTS.SECURITY_UNAUTHORIZED_ACCESS,
+            req,
+            details: { method: req.method, path: '/api/users/me/export' }
+        });
+        return res.status(401).send({ error: 'Must be logged in' });
+    }
+
+    try {
+        const exportData = await userService.exportUserData(req.session.user_id);
+        if (!exportData) {
+            await userService.logout(req.session).catch(err => {
+                console.error(
+                    'Error clearing stale session in exportCurrentUserData:',
+                    err?.code || 'UNKNOWN',
+                    err?.message || 'Unexpected error'
+                );
+            });
+            res.clearCookie(
+                SESSION_COOKIE_NAME,
+                createSessionCookieClearOptions(isProductionEnvironment(req.app?.get('env')))
+            );
+            return res.status(401).send({ error: 'Must be logged in' });
+        }
+
+        const payload = {
+            exported_at: new Date().toISOString(),
+            ...exportData
+        };
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="colouring-poland-moje-dane.json"');
+        return res.status(200).send(JSON.stringify(payload, null, 2));
+    } catch (error: any) {
+        console.error('Error in exportCurrentUserData:', error?.code || 'UNKNOWN', error?.message || 'Unexpected error');
+        return res.status(500).send({ error: 'Failed to export user data.' });
+    }
+});
+
 export default {
     requestRegistrationEmail,
     verifyRegistrationToken,
     completeRegistration,
     getCurrentUser,
+    exportCurrentUserData,
     deleteCurrentUser,
     logoutAllDevices,
     revokeApiKey,

@@ -33,7 +33,8 @@ jest.mock('../../users/services/userService', () => ({
     completeRegistration: jest.fn(),
     getUserById: jest.fn(),
     deleteUser: jest.fn(),
-    authAPIUser: jest.fn()
+    authAPIUser: jest.fn(),
+    isActiveSessionUser: jest.fn()
 }));
 
 jest.mock('../../users/services/passwordResetService', () => ({
@@ -478,7 +479,12 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
         it('extractController.getDataExtract returns 404 when extract does not exist', async () => {
             mockedExtractService.getDataExtractById.mockResolvedValueOnce(undefined);
             const res = createMockRes();
-            extractController.getDataExtract({ params: { extract_id: '999' } } as any, res, jest.fn());
+            (userService as any).isActiveSessionUser.mockResolvedValueOnce(true);
+            extractController.getDataExtract(
+                { method: 'GET', originalUrl: '/api/extracts/999', params: { extract_id: '999' }, session: { user_id: '00000000-0000-4000-8000-000000000001' } } as any,
+                res,
+                jest.fn()
+            );
             await flushAsync();
             expect(res.statusCode).toBe(404);
             expect(res.body).toEqual({ error: 'Data extract not found' });

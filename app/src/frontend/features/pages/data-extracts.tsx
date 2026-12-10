@@ -3,13 +3,21 @@ import { Link } from 'react-router-dom';
 
 import { dataExtractsApi } from '../../api';
 import type { ExtractViewModel } from '../../api';
+import { useAuth } from '../auth';
 
 export const DataExtracts: React.FC = () => {
+    const { user, isLoading } = useAuth();
     const [extracts, setExtracts] = useState<ExtractViewModel[] | undefined>(undefined);
     const [latestExtract, setLatestExtract] = useState<ExtractViewModel | undefined>(undefined);
     const [previousExtracts, setPreviousExtracts] = useState<ExtractViewModel[] | undefined>(undefined);
 
     useEffect(() => {
+        if (!user) {
+            setExtracts(undefined);
+            setLatestExtract(undefined);
+            setPreviousExtracts(undefined);
+            return;
+        }
         let isMounted = true;
         const loadExtracts = async () => {
             try {
@@ -32,7 +40,7 @@ export const DataExtracts: React.FC = () => {
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [user]);
 
     return (
         <article>
@@ -55,20 +63,27 @@ export const DataExtracts: React.FC = () => {
                     <Link to="/data-accuracy.html">zasady dokładności i wykorzystywania danych</Link>.
                 </p>
 
-                {extracts === undefined ? (
+                {isLoading ? (
+                    <p>Sprawdzanie uprawnień...</p>
+                ) : !user ? (
+                    <div className="alert alert-info" role="alert">
+                        Pobieranie zbiorczych paczek danych wymaga zalogowanego konta.{' '}
+                        <Link to="/login.html">Zaloguj się</Link>, aby uzyskać dostęp.
+                    </div>
+                ) : extracts === undefined ? (
                     <p>Wczytywanie listy paczek danych...</p>
                 ) : extracts.length === 0 ? (
                     <p>Obecnie brak opublikowanych paczek danych do pobrania.</p>
                 ) : null}
 
-                {latestExtract !== undefined ? (
+                {user && latestExtract !== undefined ? (
                     <div>
                         <h2 className="h3">Najnowsza paczka danych</h2>
                         <ExtractDownloadLink {...latestExtract} />
                     </div>
                 ) : null}
 
-                {previousExtracts && previousExtracts.length > 0 ? (
+                {user && previousExtracts && previousExtracts.length > 0 ? (
                     <div>
                         <h2 className="h3">Wcześniejsze paczki danych</h2>
                         <ul>

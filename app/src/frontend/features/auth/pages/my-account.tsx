@@ -346,6 +346,15 @@ export const MyAccountPage: React.FC = () => {
                     <hr />
 
                     <h2 className="h2">Account actions</h2>
+                    <div className="mb-3">
+                        <a
+                            href="/api/users/me/export"
+                            download="colouring-poland-moje-dane.json"
+                            className="btn btn-outline-primary"
+                        >
+                            Pobierz moje dane (JSON)
+                        </a>
+                    </div>
                     <form
                         onSubmit={e => {
                             e.preventDefault();
