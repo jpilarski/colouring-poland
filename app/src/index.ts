@@ -8,6 +8,22 @@ import { getServerHost, getServerPort } from './api/config/runtimeConfig';
 import db from './db';
 import app from './server';
 
+// server.tsx enables trust proxy and secure session/CSRF cookies only when Express sees
+// NODE_ENV=production, and hides error stack traces only then. Refuse to start a
+// production build without NODE_ENV=production unless explicitly opted in for local HTTP testing.
+if (
+    !module.hot &&
+    process.env.NODE_ENV === 'production' &&
+    app.get('env') !== 'production' &&
+    process.env.ALLOW_NON_PROD_BUILD !== 'true'
+) {
+    console.error(
+        'build/server.js is a production build: run it with NODE_ENV=production ' +
+        '(e.g. npm run start:prod), or set ALLOW_NON_PROD_BUILD=true for local HTTP testing'
+    );
+    process.exit(1);
+}
+
 const server = http.createServer(app);
 
 let currentApp = app;
