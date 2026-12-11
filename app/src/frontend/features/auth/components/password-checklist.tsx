@@ -10,9 +10,9 @@ export interface PublicPasswordPolicy {
 }
 
 export const DEFAULT_PASSWORD_POLICY: PublicPasswordPolicy = {
-    minLength: 10,
+    minLength: 12,
     maxLength: 128,
-    minDigits: 1,
+    minDigits: 2,
     requireUppercase: true,
     requireLowercase: true,
     requireSpecial: true

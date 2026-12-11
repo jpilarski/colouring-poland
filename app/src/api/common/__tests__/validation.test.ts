@@ -12,7 +12,7 @@ describe('User Domain Validation', () => {
     describe('validatePassword', () => {
         it('should pass for a valid strong password', () => {
             expect(() => validatePassword('ExamplePass2026!')).not.toThrow();
-            expect(() => validatePassword('Strong#Pass1')).not.toThrow();
+            expect(() => validatePassword('Strong#Pass12')).not.toThrow();
             expect(() => validatePassword('Zaq1@wsxCdE3$rfv')).not.toThrow();
         });
 
@@ -21,8 +21,8 @@ describe('User Domain Validation', () => {
             expect(() => validatePassword(undefined as any)).toThrow(ValidationError);
         });
 
-        it('should fail if password has less than 10 characters', () => {
-            expect(() => validatePassword('Ab1!efgh8')).toThrow('Hasło musi mieć co najmniej 10 znaków.');
+        it('should fail if password has less than 12 characters', () => {
+            expect(() => validatePassword('Ab12!efgh89')).toThrow('Hasło musi mieć co najmniej 12 znaków.');
         });
 
         it('should fail if password has more than 128 characters', () => {
@@ -38,8 +38,9 @@ describe('User Domain Validation', () => {
             expect(() => validatePassword('EXAMPLEPASS2026!')).toThrow('Hasło musi zawierać co najmniej jedną małą literę.');
         });
 
-        it('should fail if missing digit', () => {
-            expect(() => validatePassword('ExamplePassword!')).toThrow('Hasło musi zawierać co najmniej jedną cyfrę.');
+        it('should fail if fewer than 2 digits', () => {
+            expect(() => validatePassword('ExamplePassword!')).toThrow('Hasło musi zawierać co najmniej 2 cyfry.');
+            expect(() => validatePassword('ExamplePass1!')).toThrow('Hasło musi zawierać co najmniej 2 cyfry.');
         });
 
         it('should fail if missing special character', () => {

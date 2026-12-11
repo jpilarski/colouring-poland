@@ -161,12 +161,12 @@ export function getSessionPruneIntervalSeconds(): number {
 // --- Password Policy ---
 
 export function getPasswordPolicy(): PasswordPolicyConfig {
-    const minLength = parseIntEnv(process.env.PASSWORD_MIN_LENGTH, 10, 8, 64);
+    const minLength = parseIntEnv(process.env.PASSWORD_MIN_LENGTH, 12, 8, 64);
     const maxLength = parseIntEnv(process.env.PASSWORD_MAX_LENGTH, 128, Math.max(32, minLength), 256);
     return {
         minLength,
         maxLength,
-        minDigits: parseIntEnv(process.env.PASSWORD_MIN_DIGITS, 1, 0, 10),
+        minDigits: parseIntEnv(process.env.PASSWORD_MIN_DIGITS, 2, 0, 10),
         requireUppercase: parseBoolEnv(process.env.PASSWORD_REQUIRE_UPPERCASE, true),
         requireLowercase: parseBoolEnv(process.env.PASSWORD_REQUIRE_LOWERCASE, true),
         requireSpecial: parseBoolEnv(process.env.PASSWORD_REQUIRE_SPECIAL, true),

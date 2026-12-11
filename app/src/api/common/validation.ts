@@ -4,7 +4,7 @@
  * Validates account domain rules:
  * - username format, length (4-30 alphanumeric/underscore chars), and reserved names
  * - email normalization, format, length, and allowed domain whitelist from ALLOWED_EMAIL_DOMAINS
- * - password complexity (min. 10 chars, upper/lower case, digit, special char)
+ * - password complexity (min. 12 chars, upper/lower case, 2 digits, special char)
  * - explicit terms acceptance
  */
 import { getPasswordPolicy } from '../config/runtimeConfig';
