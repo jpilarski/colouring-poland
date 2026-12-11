@@ -4,11 +4,11 @@ import { UserVerified } from '../models/building';
 import { apiGet } from '../api';
 
 export function useUserVerifiedData(
-    buildingId: number,
-    preloadedData: UserVerified,
+    buildingId: number | undefined,
+    preloadedData: UserVerified | undefined,
     isAuthenticated: boolean = false
-): [UserVerified, (updatedBuilding: UserVerified) => void, () => void] {
-    const [userVerifyData, setUserVerifyData] = useState<UserVerified>(preloadedData);
+): [UserVerified | undefined, (updatedBuilding: UserVerified | undefined) => void, () => void] {
+    const [userVerifyData, setUserVerifyData] = useState<UserVerified | undefined>(preloadedData);
     const [isOld, setIsOld] = useState<boolean>(isAuthenticated && preloadedData == undefined);
 
     const fetchData = useCallback(async () => {

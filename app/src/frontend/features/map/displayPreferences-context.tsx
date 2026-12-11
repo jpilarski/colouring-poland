@@ -29,37 +29,7 @@ interface DisplayPreferencesContextState {
     showLayerSelectionSwitchOnClick: React.MouseEventHandler<HTMLButtonElement>;
 }
 
-const stub = (): never => {
-    throw new Error('DisplayPreferencesProvider not set up');
-};
-
-// 1. POPRAWKA: Dodane brakujące wartości domyślne dla createContext
-export const DisplayPreferencesContext = createContext<DisplayPreferencesContextState>({
-    showOverlayList: stub,
-    resetLayersAndHideTheirList: stub,
-
-    dzialki: 'disabled',
-    dzialkiSwitch: stub,
-    dzialkiOpacity: 0.5,
-    setDzialkiOpacity: stub,
-
-    lokalneFormy: 'disabled',
-    lokalneFormySwitch: stub,
-    lokalneFormyOpacity: 0.6,
-    setLokalneFormyOpacity: stub,
-
-    editableBuildings: undefined as any,
-    editableBuildingsSwitch: stub,
-    editableBuildingsSwitchOnClick: undefined as any,
-
-    darkLightTheme: undefined as any,
-    darkLightThemeSwitch: stub,
-    darkLightThemeSwitchOnClick: undefined as any,
-
-    showLayerSelection: undefined as any,
-    showLayerSelectionSwitch: stub,
-    showLayerSelectionSwitchOnClick: undefined as any,
-});
+export const DisplayPreferencesContext = createContext<DisplayPreferencesContextState | undefined>(undefined);
 
 const noop = () => { };
 
@@ -190,5 +160,9 @@ export const DisplayPreferencesProvider: React.FC<{}> = ({ children }) => {
 };
 
 export const useDisplayPreferences = (): DisplayPreferencesContextState => {
-    return useContext(DisplayPreferencesContext);
+    const context = useContext(DisplayPreferencesContext);
+    if (context === undefined) {
+        throw new Error('DisplayPreferencesProvider not set up');
+    }
+    return context;
 };

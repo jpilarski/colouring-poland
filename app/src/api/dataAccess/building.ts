@@ -164,11 +164,9 @@ export async function updateBuildingData(
             [revisionId, sets, buildingId]
         );
 
-        delete buildingRow.lokalizacja_id_budynku;
-        delete buildingRow.lokalizacja_id_geometrii;
-        delete buildingRow.revision_id;
-
-        return normalizeBuildingRow(buildingRow) as BuildingAttributes;
+        return normalizeBuildingRow(
+            _.omit(buildingRow, ['lokalizacja_id_budynku', 'lokalizacja_id_geometrii', 'revision_id'])
+        ) as BuildingAttributes;
     } catch (error: any) {
         throw new DatabaseError(error?.message);
     }
@@ -238,10 +236,7 @@ export async function updateBuildingUserData(
             [sets, buildingId, userId]
         );
 
-        delete buildingUserRow.lokalizacja_id_budynku;
-        delete buildingUserRow.user_id;
-
-        return buildingUserRow;
+        return _.omit(buildingUserRow, ['lokalizacja_id_budynku', 'user_id']);
     } catch (error: any) {
         throw new DatabaseError(error?.message);
     }
@@ -280,10 +275,7 @@ export async function getBuildingUserData(
         );
 
         if (buildingUserRow) {
-            delete buildingUserRow.lokalizacja_id_budynku;
-            delete buildingUserRow.user_id;
-
-            return buildingUserRow;
+            return _.omit(buildingUserRow, ['lokalizacja_id_budynku', 'user_id']);
         } else {
             if (await buildingExists(buildingId, t)) {
                 return makeDefaultUserData();

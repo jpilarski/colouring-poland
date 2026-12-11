@@ -9,8 +9,8 @@ export type { UserLoginData, UserSignupData };
 interface AuthContextState {
     isAuthenticated: boolean;
     isLoading: boolean;
-    user: User;
-    userError: string;
+    user: User | undefined;
+    userError: string | undefined;
     login: (data: UserLoginData, cb?: (err) => void) => void;
     logout: (cb?: (err) => void) => void;
     logoutAll: (cb?: (err) => void) => void;
@@ -55,8 +55,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
     authPreloaded = false
 }) => {
     const [isAuthenticated, setIsAuthenticated] = useState(preloadedUser != undefined);
-    const [user, setUser] = useState<User>(preloadedUser);
-    const [userError, setUserError] = useState<string>(undefined);
+    const [user, setUser] = useState<User | undefined>(preloadedUser);
+    const [userError, setUserError] = useState<string | undefined>(undefined);
     const [isLoading, setIsLoading] = useState(false);
 
 
