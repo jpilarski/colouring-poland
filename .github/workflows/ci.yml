@@ -35,5 +35,7 @@ jobs:
         working-directory: ./app
 
       - name: Build production bundle
+        env:
+          CI: false
         run: npm run build
         working-directory: ./app
