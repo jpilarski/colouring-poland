@@ -1,32 +1,33 @@
+import type { Mock, MockInstance } from 'vitest';
 import db from '../../../db';
 import { revokeAllUserSessions, softDeleteUserById } from '../../dataAccess/user';
 import * as userService from '../services/userService';
 import userController from '../userController';
 
-jest.mock('../../../db', () => ({
+vi.mock('../../../db', () => ({
     __esModule: true,
     default: {
-        result: jest.fn(),
-        tx: jest.fn(),
-        none: jest.fn(),
-        one: jest.fn(),
-        oneOrNone: jest.fn()
+        result: vi.fn(),
+        tx: vi.fn(),
+        none: vi.fn(),
+        one: vi.fn(),
+        oneOrNone: vi.fn()
     }
 }));
 
 const mockedDb = db as unknown as {
-    result: jest.Mock;
-    tx: jest.Mock;
+    result: Mock;
+    tx: Mock;
 };
 
 describe('User Soft-Delete & Session Revocation', () => {
-    let consoleErrorSpy: jest.SpyInstance;
-    let consoleLogSpy: jest.SpyInstance;
+    let consoleErrorSpy: MockInstance;
+    let consoleLogSpy: MockInstance;
 
     beforeEach(() => {
-        jest.clearAllMocks();
-        consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        vi.clearAllMocks();
+        consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     });
 
     afterEach(() => {
@@ -52,9 +53,9 @@ describe('User Soft-Delete & Session Revocation', () => {
     describe('softDeleteUserById (dataAccess)', () => {
         it('anonymizes account, revokes sessions, and cleans reset tokens inside a single transaction', async () => {
             const txTask = {
-                oneOrNone: jest.fn().mockResolvedValue({ user_id: '00000000-0000-4000-8000-000000000001' }),
-                result: jest.fn().mockResolvedValue({ rowCount: 2 }),
-                none: jest.fn().mockResolvedValue(undefined)
+                oneOrNone: vi.fn().mockResolvedValue({ user_id: '00000000-0000-4000-8000-000000000001' }),
+                result: vi.fn().mockResolvedValue({ rowCount: 2 }),
+                none: vi.fn().mockResolvedValue(undefined)
             };
             mockedDb.tx.mockImplementation(async (cb: (t: any) => Promise<any>) => cb(txTask));
 
@@ -89,9 +90,9 @@ describe('User Soft-Delete & Session Revocation', () => {
 
         it('returns error when user does not exist or is already deleted', async () => {
             const txTask = {
-                oneOrNone: jest.fn().mockResolvedValue(null),
-                result: jest.fn().mockResolvedValue({ rowCount: 0 }),
-                none: jest.fn().mockResolvedValue(undefined)
+                oneOrNone: vi.fn().mockResolvedValue(null),
+                result: vi.fn().mockResolvedValue({ rowCount: 0 }),
+                none: vi.fn().mockResolvedValue(undefined)
             };
             mockedDb.tx.mockImplementation(async (cb: (t: any) => Promise<any>) => cb(txTask));
 
@@ -115,16 +116,16 @@ describe('User Soft-Delete & Session Revocation', () => {
                 statusCode: 200,
                 body: undefined,
                 headers: {} as Record<string, string>,
-                setHeader: jest.fn((name: string, value: string) => {
+                setHeader: vi.fn((name: string, value: string) => {
                     res.headers[name.toLowerCase()] = value;
                 }),
-                clearCookie: jest.fn()
+                clearCookie: vi.fn()
             };
-            res.status = jest.fn((code: number) => {
+            res.status = vi.fn((code: number) => {
                 res.statusCode = code;
                 return res;
             });
-            res.send = jest.fn((payload: any) => {
+            res.send = vi.fn((payload: any) => {
                 res.body = payload;
                 return res;
             });
@@ -136,7 +137,7 @@ describe('User Soft-Delete & Session Revocation', () => {
         it('returns HTTP 401 Must be logged in when session has no user_id', async () => {
             const req: any = { session: {} };
             const res = createMockRes();
-            const next = jest.fn();
+            const next = vi.fn();
 
             userController.deleteCurrentUser(req, res, next);
             await flushAsync();
@@ -147,11 +148,11 @@ describe('User Soft-Delete & Session Revocation', () => {
         });
 
         it('returns HTTP 400 when password is missing and HTTP 401 when password is invalid', async () => {
-            const verifySpy = jest.spyOn(userService, 'verifyUserPassword').mockResolvedValue(false);
+            const verifySpy = vi.spyOn(userService, 'verifyUserPassword').mockResolvedValue(false);
 
             const reqMissing: any = { session: { user_id: '00000000-0000-4000-8000-000000000001' }, body: {} };
             const resMissing = createMockRes();
-            userController.deleteCurrentUser(reqMissing, resMissing, jest.fn());
+            userController.deleteCurrentUser(reqMissing, resMissing, vi.fn());
             await flushAsync();
             expect(resMissing.statusCode).toBe(400);
 
@@ -160,7 +161,7 @@ describe('User Soft-Delete & Session Revocation', () => {
                 body: { password: 'WrongPassword1!' }
             };
             const resWrong = createMockRes();
-            userController.deleteCurrentUser(reqWrong, resWrong, jest.fn());
+            userController.deleteCurrentUser(reqWrong, resWrong, vi.fn());
             await flushAsync();
             expect(resWrong.statusCode).toBe(401);
 
@@ -168,16 +169,16 @@ describe('User Soft-Delete & Session Revocation', () => {
         });
 
         it('deletes user and destroys session on success', async () => {
-            const verifySpy = jest.spyOn(userService, 'verifyUserPassword').mockResolvedValue(true);
-            const deleteSpy = jest.spyOn(userService, 'deleteUser').mockResolvedValue({ success: true });
-            const logoutSpy = jest.spyOn(userService, 'logout').mockResolvedValue(undefined);
+            const verifySpy = vi.spyOn(userService, 'verifyUserPassword').mockResolvedValue(true);
+            const deleteSpy = vi.spyOn(userService, 'deleteUser').mockResolvedValue({ success: true });
+            const logoutSpy = vi.spyOn(userService, 'logout').mockResolvedValue(undefined);
 
             const req: any = {
                 session: { user_id: '00000000-0000-4000-8000-000000000001' },
                 body: { password: 'ExamplePass2026!' }
             };
             const res = createMockRes();
-            const next = jest.fn();
+            const next = vi.fn();
 
             userController.deleteCurrentUser(req, res, next);
             await flushAsync();
@@ -200,16 +201,16 @@ describe('User Soft-Delete & Session Revocation', () => {
         });
 
         it('returns HTTP 404 and clears stale session when user is not found or already deleted', async () => {
-            const verifySpy = jest.spyOn(userService, 'verifyUserPassword').mockResolvedValue(true);
-            const deleteSpy = jest.spyOn(userService, 'deleteUser').mockResolvedValue({ error: 'User not found or already deleted' });
-            const logoutSpy = jest.spyOn(userService, 'logout').mockResolvedValue(undefined);
+            const verifySpy = vi.spyOn(userService, 'verifyUserPassword').mockResolvedValue(true);
+            const deleteSpy = vi.spyOn(userService, 'deleteUser').mockResolvedValue({ error: 'User not found or already deleted' });
+            const logoutSpy = vi.spyOn(userService, 'logout').mockResolvedValue(undefined);
 
             const req: any = {
                 session: { user_id: '00000000-0000-4000-8000-000000000099' },
                 body: { password: 'ExamplePass2026!' }
             };
             const res = createMockRes();
-            const next = jest.fn();
+            const next = vi.fn();
 
             userController.deleteCurrentUser(req, res, next);
             await flushAsync();
@@ -225,16 +226,16 @@ describe('User Soft-Delete & Session Revocation', () => {
         });
 
         it('returns HTTP 500 and skips logout when deleteUser returns a database error', async () => {
-            const verifySpy = jest.spyOn(userService, 'verifyUserPassword').mockResolvedValue(true);
-            const deleteSpy = jest.spyOn(userService, 'deleteUser').mockResolvedValue({ error: 'Database error' });
-            const logoutSpy = jest.spyOn(userService, 'logout').mockResolvedValue(undefined);
+            const verifySpy = vi.spyOn(userService, 'verifyUserPassword').mockResolvedValue(true);
+            const deleteSpy = vi.spyOn(userService, 'deleteUser').mockResolvedValue({ error: 'Database error' });
+            const logoutSpy = vi.spyOn(userService, 'logout').mockResolvedValue(undefined);
 
             const req: any = {
                 session: { user_id: '00000000-0000-4000-8000-000000000001' },
                 body: { password: 'ExamplePass2026!' }
             };
             const res = createMockRes();
-            const next = jest.fn();
+            const next = vi.fn();
 
             userController.deleteCurrentUser(req, res, next);
             await flushAsync();

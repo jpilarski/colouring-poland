@@ -1,24 +1,25 @@
+import type { Mock } from 'vitest';
 import db from '../../../db';
 import { getHistoryAfterId, getHistoryBeforeId, selectBuildingEditHistory } from '../editHistory';
 import { selectLeadersAllTime, selectLeadersWithTimeLimit } from '../leaderboard';
 
-jest.mock('../../../db', () => ({
+vi.mock('../../../db', () => ({
     __esModule: true,
     default: {
-        any: jest.fn(),
-        manyOrNone: jest.fn(),
-        oneOrNone: jest.fn()
+        any: vi.fn(),
+        manyOrNone: vi.fn(),
+        oneOrNone: vi.fn()
     }
 }));
 
 const mockedDb = db as unknown as {
-    any: jest.Mock;
-    manyOrNone: jest.Mock;
+    any: Mock;
+    manyOrNone: Mock;
 };
 
 describe('Public Edit History & Leaderboard Pseudonymization', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         mockedDb.any.mockResolvedValue([]);
         mockedDb.manyOrNone.mockResolvedValue([]);
     });

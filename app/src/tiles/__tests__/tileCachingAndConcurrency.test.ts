@@ -55,12 +55,12 @@ describe('Tile singleflight, Mapnik concurrency semaphore, and batched cache rem
         it('deduplicates concurrent cache-miss renders for the same tile', async () => {
             const tileBuf = Buffer.from('png-bytes');
             const fakeCache = {
-                get: jest.fn().mockResolvedValue(null),
-                put: jest.fn().mockResolvedValue(undefined)
+                get: vi.fn().mockResolvedValue(null),
+                put: vi.fn().mockResolvedValue(undefined)
             } as unknown as TileCache;
 
             let renderCalls = 0;
-            const renderTile = jest.fn(async () => {
+            const renderTile = vi.fn(async () => {
                 renderCalls += 1;
                 await new Promise(resolve => setTimeout(resolve, 25));
                 return tileBuf;
@@ -82,11 +82,11 @@ describe('Tile singleflight, Mapnik concurrency semaphore, and batched cache rem
 
         it('cleans up in-flight entry after render failure so subsequent requests retry', async () => {
             const fakeCache = {
-                get: jest.fn().mockResolvedValue(null),
-                put: jest.fn().mockResolvedValue(undefined)
+                get: vi.fn().mockResolvedValue(null),
+                put: vi.fn().mockResolvedValue(undefined)
             } as unknown as TileCache;
 
-            const renderTile = jest
+            const renderTile = vi
                 .fn()
                 .mockRejectedValueOnce(new Error('transient error'))
                 .mockResolvedValueOnce(Buffer.from('ok'));
@@ -109,7 +109,7 @@ describe('Tile singleflight, Mapnik concurrency semaphore, and batched cache rem
 
             let active = 0;
             let peak = 0;
-            const removeSpy = jest.spyOn(cache, 'remove').mockImplementation(async () => {
+            const removeSpy = vi.spyOn(cache, 'remove').mockImplementation(async () => {
                 active += 1;
                 peak = Math.max(peak, active);
                 await new Promise(resolve => setTimeout(resolve, 2));

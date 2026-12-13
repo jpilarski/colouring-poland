@@ -4,6 +4,8 @@
  */
 import http from 'http';
 
+// must come before ./server, which reads build files as soon as it is loaded
+import './checkWorkingDirectory';
 import { getServerHost, getServerPort } from './api/config/runtimeConfig';
 import db from './db';
 import app from './server';
@@ -12,8 +14,7 @@ import app from './server';
 // NODE_ENV=production, and hides error stack traces only then. Refuse to start a
 // production build without NODE_ENV=production unless explicitly opted in for local HTTP testing.
 if (
-    !module.hot &&
-    process.env.NODE_ENV === 'production' &&
+    import.meta.env.PROD &&
     app.get('env') !== 'production' &&
     process.env.ALLOW_NON_PROD_BUILD !== 'true'
 ) {
@@ -26,7 +27,6 @@ if (
 
 const server = http.createServer(app);
 
-let currentApp = app;
 const port = getServerPort();
 const host = getServerHost();
 
@@ -71,15 +71,3 @@ process.on('uncaughtException', (err: Error) => {
     console.error('Uncaught Exception:', err?.message || err);
     gracefulShutdown('uncaughtException');
 });
-
-if (module.hot) {
-    console.log('✅  Server-side HMR Enabled!');
-
-    module.hot.accept('./server', () => {
-        console.log('🔁  HMR Reloading ./server...');
-        server.removeListener('request', currentApp);
-        const newApp = require('./server').default;
-        server.on('request', newApp);
-        currentApp = newApp;
-    });
-}

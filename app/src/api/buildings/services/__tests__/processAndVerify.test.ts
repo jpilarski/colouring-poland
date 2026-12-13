@@ -1,3 +1,4 @@
+import type { Mock, MockInstance } from 'vitest';
 import { deriveRoofTypeFromPitch, processBuildingUpdate } from '../domainLogic/processBuildingUpdate';
 import {
     areAttributeValuesEqual,
@@ -9,33 +10,33 @@ import * as verifyDataAccess from '../../../dataAccess/verify';
 import { FieldTypeError, UserError } from '../../../errors';
 import { parsePgArray } from '../../../dataAccess/building';
 
-jest.mock('../../../dataAccess/building', () => {
-    const actual = jest.requireActual('../../../dataAccess/building');
+vi.mock('../../../dataAccess/building', async () => {
+    const actual = await vi.importActual<typeof import('../../../dataAccess/building')>('../../../dataAccess/building');
     return {
         ...actual,
-        getBuildingData: jest.fn()
+        getBuildingData: vi.fn()
     };
 });
 
-jest.mock('../../../dataAccess/verify', () => ({
-    updateBuildingUserVerifiedAttribute: jest.fn(),
-    removeBuildingUserVerifiedAttribute: jest.fn(),
-    getBuildingUserVerifiedAttributes: jest.fn(),
-    getBuildingVerifiedAttributes: jest.fn()
+vi.mock('../../../dataAccess/verify', () => ({
+    updateBuildingUserVerifiedAttribute: vi.fn(),
+    removeBuildingUserVerifiedAttribute: vi.fn(),
+    getBuildingUserVerifiedAttributes: vi.fn(),
+    getBuildingVerifiedAttributes: vi.fn()
 }));
 
-const mockedBuildingDA = buildingDataAccess as unknown as { getBuildingData: jest.Mock };
+const mockedBuildingDA = buildingDataAccess as unknown as { getBuildingData: Mock };
 const mockedVerifyDA = verifyDataAccess as unknown as {
-    updateBuildingUserVerifiedAttribute: jest.Mock;
-    getBuildingVerifiedAttributes: jest.Mock;
+    updateBuildingUserVerifiedAttribute: Mock;
+    getBuildingVerifiedAttributes: Mock;
 };
 
 describe('Derived Roof Type & Verification Domain Logic', () => {
-    let consoleLogSpy: jest.SpyInstance;
+    let consoleLogSpy: MockInstance;
 
     beforeEach(() => {
-        jest.clearAllMocks();
-        consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        vi.clearAllMocks();
+        consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     });
 
     afterEach(() => {

@@ -18,7 +18,7 @@ describe('CookieNotice component', () => {
             ReactDOM.unmountComponentAtNode(container);
         });
         container.remove();
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('renders the technical cookie notice with privacy policy link when not yet acknowledged', () => {
@@ -66,10 +66,10 @@ describe('CookieNotice component', () => {
     });
 
     it('degrades gracefully when localStorage throws a SecurityError', () => {
-        jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
             throw new Error('SecurityError');
         });
-        jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
             throw new Error('SecurityError');
         });
 

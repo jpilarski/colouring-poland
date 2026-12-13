@@ -10,12 +10,12 @@ function createMockRes() {
     const res: any = {
         statusCode: 200,
         body: undefined,
-        cookie: jest.fn(),
-        status: jest.fn((code: number) => {
+        cookie: vi.fn(),
+        status: vi.fn((code: number) => {
             res.statusCode = code;
             return res;
         }),
-        send: jest.fn((payload: any) => {
+        send: vi.fn((payload: any) => {
             res.body = payload;
             return res;
         })
@@ -42,7 +42,7 @@ describe('CSRF Protection Middleware (Origin + Double Submit Cookie)', () => {
         const middleware = csrfCookieMiddleware(true);
         const req: any = { headers: {} };
         const res = createMockRes();
-        const next = jest.fn();
+        const next = vi.fn();
 
         middleware(req, res, next);
 
@@ -57,7 +57,7 @@ describe('CSRF Protection Middleware (Origin + Double Submit Cookie)', () => {
     it('allows safe GET requests without CSRF headers', () => {
         const req: any = { method: 'GET', headers: {} };
         const res = createMockRes();
-        const next = jest.fn();
+        const next = vi.fn();
 
         csrfProtectionMiddleware(req, res, next);
         expect(next).toHaveBeenCalledTimes(1);
@@ -69,7 +69,7 @@ describe('CSRF Protection Middleware (Origin + Double Submit Cookie)', () => {
             headers: { origin: 'https://app.example.edu', host: 'app.example.edu' }
         };
         const res = createMockRes();
-        const next = jest.fn();
+        const next = vi.fn();
 
         csrfProtectionMiddleware(req, res, next);
         expect(next).not.toHaveBeenCalled();
@@ -89,7 +89,7 @@ describe('CSRF Protection Middleware (Origin + Double Submit Cookie)', () => {
             }
         };
         const res = createMockRes();
-        const next = jest.fn();
+        const next = vi.fn();
 
         csrfProtectionMiddleware(req, res, next);
         expect(next).not.toHaveBeenCalled();
@@ -110,7 +110,7 @@ describe('CSRF Protection Middleware (Origin + Double Submit Cookie)', () => {
             }
         };
         const res = createMockRes();
-        const next = jest.fn();
+        const next = vi.fn();
 
         csrfProtectionMiddleware(req, res, next);
         expect(next).toHaveBeenCalledTimes(1);
@@ -125,7 +125,7 @@ describe('CSRF Protection Middleware (Origin + Double Submit Cookie)', () => {
             session: {}
         };
         const res = createMockRes();
-        const next = jest.fn();
+        const next = vi.fn();
 
         csrfProtectionMiddleware(req, res, next);
         expect(next).toHaveBeenCalledTimes(1);

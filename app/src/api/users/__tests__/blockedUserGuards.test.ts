@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import db from '../../../db';
 import {
     clearUserAPIKey,
@@ -16,18 +17,18 @@ import buildingVerifyController from '../../buildings/controllers/buildingVerify
 import * as buildingService from '../../buildings/services/base';
 import * as userService from '../services/userService';
 
-jest.mock('../../../db', () => ({
+vi.mock('../../../db', () => ({
     __esModule: true,
     default: {
-        result: jest.fn(),
-        tx: jest.fn(),
-        none: jest.fn(),
-        one: jest.fn(),
-        oneOrNone: jest.fn(),
+        result: vi.fn(),
+        tx: vi.fn(),
+        none: vi.fn(),
+        one: vi.fn(),
+        oneOrNone: vi.fn(),
         $config: {
             pgp: {
                 txMode: {
-                    TransactionMode: jest.fn(),
+                    TransactionMode: vi.fn(),
                     isolationLevel: { serializable: 3 }
                 }
             }
@@ -35,37 +36,37 @@ jest.mock('../../../db', () => ({
     }
 }));
 
-jest.mock('../../common/auditLogger', () => ({
-    logAuditEvent: jest.fn().mockResolvedValue(undefined)
+vi.mock('../../common/auditLogger', () => ({
+    logAuditEvent: vi.fn().mockResolvedValue(undefined)
 }));
 
-jest.mock('../../buildings/services/base', () => ({
-    editBuilding: jest.fn(),
-    getBuildingById: jest.fn(),
-    getBuildingUserAttributesById: jest.fn(),
-    getBuildingEditHistory: jest.fn(),
-    getLatestRevisionId: jest.fn(),
-    getUserVerifiedAttributes: jest.fn(),
-    verifyBuildingAttributes: jest.fn()
+vi.mock('../../buildings/services/base', () => ({
+    editBuilding: vi.fn(),
+    getBuildingById: vi.fn(),
+    getBuildingUserAttributesById: vi.fn(),
+    getBuildingEditHistory: vi.fn(),
+    getLatestRevisionId: vi.fn(),
+    getUserVerifiedAttributes: vi.fn(),
+    verifyBuildingAttributes: vi.fn()
 }));
 
 const mockedDb = db as unknown as {
-    oneOrNone: jest.Mock;
-    tx: jest.Mock;
+    oneOrNone: Mock;
+    tx: Mock;
 };
-const mockedLogAuditEvent = logAuditEvent as jest.Mock;
+const mockedLogAuditEvent = logAuditEvent as Mock;
 
 function createMockRes() {
     const res: any = {
         statusCode: 200,
         body: undefined,
-        setHeader: jest.fn(),
-        clearCookie: jest.fn(),
-        status: jest.fn((code: number) => {
+        setHeader: vi.fn(),
+        clearCookie: vi.fn(),
+        status: vi.fn((code: number) => {
             res.statusCode = code;
             return res;
         }),
-        send: jest.fn((payload: any) => {
+        send: vi.fn((payload: any) => {
             res.body = payload;
             return res;
         })
@@ -77,7 +78,7 @@ const flushAsync = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe('Blocked User Guards & Audit Integration', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
     });
 
     it('enforces AND NOT is_blocked and AND is_active in user dataAccess queries', async () => {
@@ -106,9 +107,9 @@ describe('Blocked User Guards & Audit Integration', () => {
 
     it('sets transaction-local app.audit_handled in softDeleteUserById and updateUserPassword', async () => {
         const txTask = {
-            oneOrNone: jest.fn().mockResolvedValue({ user_id: '00000000-0000-4000-8000-000000000001', pass: 'hash' }),
-            result: jest.fn().mockResolvedValue({ rowCount: 1 }),
-            none: jest.fn().mockResolvedValue(undefined)
+            oneOrNone: vi.fn().mockResolvedValue({ user_id: '00000000-0000-4000-8000-000000000001', pass: 'hash' }),
+            result: vi.fn().mockResolvedValue({ rowCount: 1 }),
+            none: vi.fn().mockResolvedValue(undefined)
         };
         mockedDb.tx.mockImplementation(async (cb: (t: any) => Promise<any>) => cb(txTask));
 
@@ -121,19 +122,19 @@ describe('Blocked User Guards & Audit Integration', () => {
     });
 
     it('rejects blocked session in buildingCoreController.updateBuildingById and clears session', async () => {
-        const activeSpy = jest.spyOn(userService, 'isActiveSessionUser').mockResolvedValue(false);
-        const logoutSpy = jest.spyOn(userService, 'logout').mockResolvedValue(undefined);
+        const activeSpy = vi.spyOn(userService, 'isActiveSessionUser').mockResolvedValue(false);
+        const logoutSpy = vi.spyOn(userService, 'logout').mockResolvedValue(undefined);
         const req: any = {
             method: 'POST',
             originalUrl: '/api/buildings/10.json',
             params: { lokalizacja_id_budynku: '10' },
             headers: {},
-            session: { user_id: '00000000-0000-4000-8000-000000000001', destroy: jest.fn() },
+            session: { user_id: '00000000-0000-4000-8000-000000000001', destroy: vi.fn() },
             body: { attributes: {} }
         };
         const res = createMockRes();
 
-        buildingCoreController.updateBuildingById(req, res, jest.fn());
+        buildingCoreController.updateBuildingById(req, res, vi.fn());
         await flushAsync();
 
         expect(res.statusCode).toBe(401);
@@ -148,7 +149,7 @@ describe('Blocked User Guards & Audit Integration', () => {
     });
 
     it('logs AUTH_API_KEY_FAILED when X-API-Key is invalid or belongs to a blocked user', async () => {
-        const apiKeySpy = jest.spyOn(userService, 'authAPIUser').mockResolvedValue(undefined);
+        const apiKeySpy = vi.spyOn(userService, 'authAPIUser').mockResolvedValue(undefined);
         const req: any = {
             method: 'POST',
             originalUrl: '/api/buildings/10.json',
@@ -159,7 +160,7 @@ describe('Blocked User Guards & Audit Integration', () => {
         };
         const res = createMockRes();
 
-        buildingCoreController.updateBuildingById(req, res, jest.fn());
+        buildingCoreController.updateBuildingById(req, res, vi.fn());
         await flushAsync();
 
         expect(res.statusCode).toBe(401);
@@ -170,11 +171,11 @@ describe('Blocked User Guards & Audit Integration', () => {
     });
 
     it('logs SECURITY_FORBIDDEN_FIELD_EDIT when editing read-only building field', async () => {
-        const activeSpy = jest.spyOn(userService, 'isActiveSessionUser').mockResolvedValue(true);
-        (buildingService.editBuilding as jest.Mock).mockRejectedValueOnce(
+        const activeSpy = vi.spyOn(userService, 'isActiveSessionUser').mockResolvedValue(true);
+        (buildingService.editBuilding as Mock).mockRejectedValueOnce(
             new InvalidFieldError('Field is not editable', 'lokalizacja_ulica')
         );
-        const next = jest.fn();
+        const next = vi.fn();
         const req: any = {
             method: 'POST',
             originalUrl: '/api/buildings/10.json',
@@ -201,19 +202,19 @@ describe('Blocked User Guards & Audit Integration', () => {
     });
 
     it('rejects blocked session in buildingVerifyController.verifyBuildingAttributes', async () => {
-        const activeSpy = jest.spyOn(userService, 'isActiveSessionUser').mockResolvedValue(false);
-        const logoutSpy = jest.spyOn(userService, 'logout').mockResolvedValue(undefined);
+        const activeSpy = vi.spyOn(userService, 'isActiveSessionUser').mockResolvedValue(false);
+        const logoutSpy = vi.spyOn(userService, 'logout').mockResolvedValue(undefined);
         const req: any = {
             method: 'POST',
             originalUrl: '/api/buildings/10/verify.json',
             params: { lokalizacja_id_budynku: '10' },
             headers: {},
-            session: { user_id: '00000000-0000-4000-8000-000000000001', destroy: jest.fn() },
+            session: { user_id: '00000000-0000-4000-8000-000000000001', destroy: vi.fn() },
             body: {}
         };
         const res = createMockRes();
 
-        buildingVerifyController.verifyBuildingAttributes(req, res, jest.fn());
+        buildingVerifyController.verifyBuildingAttributes(req, res, vi.fn());
         await flushAsync();
 
         expect(res.statusCode).toBe(401);

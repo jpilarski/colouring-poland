@@ -1,4 +1,5 @@
-jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
+import type { MockInstance, Mocked } from 'vitest';
+vi.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: vi.fn().mockResolvedValue(undefined) }));
 import {
     assertPasswordNotCompromised,
     COMPROMISED_PASSWORD_ERROR,
@@ -9,55 +10,55 @@ import * as userDataAccess from '../../dataAccess/user';
 import { resetPassword } from '../services/passwordResetService';
 import { authUser, changeUserPassword } from '../services/userService';
 
-jest.mock('../../dataAccess/user', () => ({
-    insertUser: jest.fn(),
-    insertRegistrationToken: jest.fn(),
-    countRecentRegistrationTokensByEmail: jest.fn(),
-    verifyRegistrationToken: jest.fn(),
-    deleteRegistrationTokenByHash: jest.fn(),
-    purgeExpiredRegistrationTokens: jest.fn(),
-    existsNonDeletedUserByEmail: jest.fn(),
-    consumeRegistrationTokenAndInsertUser: jest.fn(),
-    selectUserAuthData: jest.fn(),
-    verifyDummyPassword: jest.fn(),
-    recordFailedLoginAttempt: jest.fn(),
-    recordSuccessfulLogin: jest.fn(),
-    selectUserById: jest.fn(),
-    selectUserByEmail: jest.fn(),
-    updateUserAPIKey: jest.fn(),
-    clearUserAPIKey: jest.fn(),
-    verifyUserPasswordById: jest.fn(),
-    selectUserIdByAPIKey: jest.fn(),
-    revokeAllUserSessions: jest.fn(),
-    revokeOtherUserSessions: jest.fn(),
-    selectUserPasswordLastChanged: jest.fn(),
-    isPasswordInHistory: jest.fn(),
-    peekPasswordResetTokenUserId: jest.fn(),
-    softDeleteUserById: jest.fn(),
-    hasRecentPasswordResetToken: jest.fn(),
-    invalidateUserPasswordResetTokens: jest.fn(),
-    insertPasswordResetToken: jest.fn(),
-    consumePasswordResetToken: jest.fn(),
-    purgeExpiredPasswordResetTokens: jest.fn(),
-    updateUserPassword: jest.fn()
+vi.mock('../../dataAccess/user', () => ({
+    insertUser: vi.fn(),
+    insertRegistrationToken: vi.fn(),
+    countRecentRegistrationTokensByEmail: vi.fn(),
+    verifyRegistrationToken: vi.fn(),
+    deleteRegistrationTokenByHash: vi.fn(),
+    purgeExpiredRegistrationTokens: vi.fn(),
+    existsNonDeletedUserByEmail: vi.fn(),
+    consumeRegistrationTokenAndInsertUser: vi.fn(),
+    selectUserAuthData: vi.fn(),
+    verifyDummyPassword: vi.fn(),
+    recordFailedLoginAttempt: vi.fn(),
+    recordSuccessfulLogin: vi.fn(),
+    selectUserById: vi.fn(),
+    selectUserByEmail: vi.fn(),
+    updateUserAPIKey: vi.fn(),
+    clearUserAPIKey: vi.fn(),
+    verifyUserPasswordById: vi.fn(),
+    selectUserIdByAPIKey: vi.fn(),
+    revokeAllUserSessions: vi.fn(),
+    revokeOtherUserSessions: vi.fn(),
+    selectUserPasswordLastChanged: vi.fn(),
+    isPasswordInHistory: vi.fn(),
+    peekPasswordResetTokenUserId: vi.fn(),
+    softDeleteUserById: vi.fn(),
+    hasRecentPasswordResetToken: vi.fn(),
+    invalidateUserPasswordResetTokens: vi.fn(),
+    insertPasswordResetToken: vi.fn(),
+    consumePasswordResetToken: vi.fn(),
+    purgeExpiredPasswordResetTokens: vi.fn(),
+    updateUserPassword: vi.fn()
 }));
 
-const mockedDA = userDataAccess as jest.Mocked<typeof userDataAccess>;
+const mockedDA = userDataAccess as Mocked<typeof userDataAccess>;
 
 describe('Password Rotation (180d Variant A), History, Change Password & HIBP k-Anonymity', () => {
     const origHibp = process.env.PASSWORD_HIBP_ENABLED;
     const origMaxAge = process.env.PASSWORD_MAX_AGE_DAYS;
     const origMinAge = process.env.PASSWORD_MIN_AGE_HOURS;
     const origHistory = process.env.PASSWORD_HISTORY_COUNT;
-    let warnSpy: jest.SpyInstance;
+    let warnSpy: MockInstance;
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         process.env.PASSWORD_HIBP_ENABLED = 'false';
         process.env.PASSWORD_MAX_AGE_DAYS = '180';
         process.env.PASSWORD_MIN_AGE_HOURS = '24';
         process.env.PASSWORD_HISTORY_COUNT = '5';
-        warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     });
 
     afterEach(() => {
@@ -74,7 +75,7 @@ describe('Password Rotation (180d Variant A), History, Change Password & HIBP k-
 
     describe('HIBP k-anonymity passwordLeakCheck', () => {
         it('skips external call when PASSWORD_HIBP_ENABLED is false', async () => {
-            const mockFetch = jest.fn();
+            const mockFetch = vi.fn();
             await assertPasswordNotCompromised('Password123!', mockFetch as any);
             expect(mockFetch).not.toHaveBeenCalled();
         });
@@ -85,7 +86,7 @@ describe('Password Rotation (180d Variant A), History, Change Password & HIBP k-
             const prefix = sha1.slice(0, 5);
             const suffix = sha1.slice(5);
 
-            const mockFetch = jest.fn().mockResolvedValue({
+            const mockFetch = vi.fn().mockResolvedValue({
                 ok: true,
                 text: async () => `00000000000000000000000000000000000:0\n${suffix}:42100\n`
             });
@@ -109,7 +110,7 @@ describe('Password Rotation (180d Variant A), History, Change Password & HIBP k-
 
             expect(isSuffixCompromisedInRangeResponse(`${suffix}:0\n`, suffix)).toBe(false);
 
-            const mockFetch = jest.fn().mockResolvedValue({
+            const mockFetch = vi.fn().mockResolvedValue({
                 ok: true,
                 text: async () => `${suffix}:0\n`
             });
@@ -118,10 +119,10 @@ describe('Password Rotation (180d Variant A), History, Change Password & HIBP k-
 
         it('fails open when HIBP API times out or returns HTTP 503', async () => {
             process.env.PASSWORD_HIBP_ENABLED = 'true';
-            const failFetch = jest.fn().mockRejectedValue(new Error('network down'));
+            const failFetch = vi.fn().mockRejectedValue(new Error('network down'));
             await expect(assertPasswordNotCompromised('Password123!', failFetch as any)).resolves.toBeUndefined();
 
-            const httpErrFetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
+            const httpErrFetch = vi.fn().mockResolvedValue({ ok: false, status: 503 });
             await expect(assertPasswordNotCompromised('Password123!', httpErrFetch as any)).resolves.toBeUndefined();
         });
     });

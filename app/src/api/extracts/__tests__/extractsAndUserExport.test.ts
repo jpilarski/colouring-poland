@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -10,32 +11,32 @@ import * as dataExtractService from '../dataExtractService';
 import userController from '../../users/userController';
 import * as userService from '../../users/services/userService';
 
-jest.mock('../../common/auditLogger', () => ({
-    logAuditEvent: jest.fn().mockResolvedValue(undefined)
+vi.mock('../../common/auditLogger', () => ({
+    logAuditEvent: vi.fn().mockResolvedValue(undefined)
 }));
 
-jest.mock('../../buildings/controllers/sessionAuthHelper', () => ({
-    resolveActiveSessionUserId: jest.fn()
+vi.mock('../../buildings/controllers/sessionAuthHelper', () => ({
+    resolveActiveSessionUserId: vi.fn()
 }));
 
-const mockedLogAuditEvent = logAuditEvent as jest.Mock;
-const mockedResolveSession = resolveActiveSessionUserId as jest.Mock;
+const mockedLogAuditEvent = logAuditEvent as Mock;
+const mockedResolveSession = resolveActiveSessionUserId as Mock;
 
 function createMockRes() {
     const res: any = {
         statusCode: 200,
         body: undefined,
         headers: {} as Record<string, string>,
-        setHeader: jest.fn((name: string, value: string) => {
+        setHeader: vi.fn((name: string, value: string) => {
             res.headers[name.toLowerCase()] = value;
         }),
-        clearCookie: jest.fn(),
-        download: jest.fn(),
-        status: jest.fn((code: number) => {
+        clearCookie: vi.fn(),
+        download: vi.fn(),
+        status: vi.fn((code: number) => {
             res.statusCode = code;
             return res;
         }),
-        send: jest.fn((payload: any) => {
+        send: vi.fn((payload: any) => {
             res.body = payload;
             return res;
         })
@@ -47,7 +48,7 @@ const flushAsync = () => new Promise(resolve => setTimeout(resolve, 30));
 
 describe('Data Extracts Authorization & User Data Export', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
     });
 
     it('rejects unauthenticated GET /api/extracts with 401 and logs SECURITY_UNAUTHORIZED_ACCESS', async () => {
@@ -55,7 +56,7 @@ describe('Data Extracts Authorization & User Data Export', () => {
         const req: any = { method: 'GET', originalUrl: '/api/extracts', session: {} };
         const res = createMockRes();
 
-        extractController.getAllDataExtracts(req, res, jest.fn());
+        extractController.getAllDataExtracts(req, res, vi.fn());
         await flushAsync();
 
         expect(res.statusCode).toBe(401);
@@ -79,7 +80,7 @@ describe('Data Extracts Authorization & User Data Export', () => {
         fs.writeFileSync(tmpFile, '{}', 'utf-8');
         try {
             mockedResolveSession.mockResolvedValue('00000000-0000-4000-8000-000000000001');
-            const fileInfoSpy = jest.spyOn(dataExtractService, 'getExtractFileInfo').mockResolvedValue({
+            const fileInfoSpy = vi.spyOn(dataExtractService, 'getExtractFileInfo').mockResolvedValue({
                 extract_id: 7,
                 fileName: path.basename(tmpFile),
                 filePath: tmpFile
@@ -92,7 +93,7 @@ describe('Data Extracts Authorization & User Data Export', () => {
             };
             const res = createMockRes();
 
-            extractController.downloadDataExtract(req, res, jest.fn());
+            extractController.downloadDataExtract(req, res, vi.fn());
             await flushAsync();
 
             expect(res.download).toHaveBeenCalledWith(tmpFile, path.basename(tmpFile));
@@ -115,7 +116,7 @@ describe('Data Extracts Authorization & User Data Export', () => {
         const req: any = { method: 'GET', session: {} };
         const res = createMockRes();
 
-        userController.exportCurrentUserData(req, res, jest.fn());
+        userController.exportCurrentUserData(req, res, vi.fn());
         await flushAsync();
 
         expect(res.statusCode).toBe(401);
@@ -125,7 +126,7 @@ describe('Data Extracts Authorization & User Data Export', () => {
     });
 
     it('exports profile, edits, verifications, and account_activity as JSON attachment without secrets', async () => {
-        const exportSpy = jest.spyOn(userService, 'exportUserData').mockResolvedValue({
+        const exportSpy = vi.spyOn(userService, 'exportUserData').mockResolvedValue({
             profile: {
                 user_id: '00000000-0000-4000-8000-000000000001',
                 username: 'test_user',
@@ -161,7 +162,7 @@ describe('Data Extracts Authorization & User Data Export', () => {
         };
         const res = createMockRes();
 
-        userController.exportCurrentUserData(req, res, jest.fn());
+        userController.exportCurrentUserData(req, res, vi.fn());
         await flushAsync();
 
         expect(res.statusCode).toBe(200);

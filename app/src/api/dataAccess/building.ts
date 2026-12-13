@@ -1,4 +1,5 @@
-import { errors, ITask } from 'pg-promise';
+import pgp, { ITask } from 'pg-promise';
+const { errors } = pgp;
 import _ from 'lodash';
 
 import db from '../../db';

@@ -1,4 +1,5 @@
-jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
+import type { MockInstance, Mocked } from 'vitest';
+vi.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: vi.fn().mockResolvedValue(undefined) }));
 import { apiErrorHandler } from '../errorHandler';
 import { ApiUserError } from '../api';
 import { ConflictError, DatabaseError, InvalidOperationError, NotFoundError, UserError } from '../general';
@@ -24,65 +25,65 @@ import * as buildingService from '../../buildings/services/base';
 import * as buildingDataAccess from '../../dataAccess/building';
 import * as verifyDataAccess from '../../dataAccess/verify';
 
-jest.mock('../../users/services/userService', () => ({
-    authUser: jest.fn(),
-    getNewUserAPIKey: jest.fn(),
-    logout: jest.fn(),
-    requestRegistrationEmail: jest.fn(),
-    verifyRegistrationLinkToken: jest.fn(),
-    completeRegistration: jest.fn(),
-    getUserById: jest.fn(),
-    deleteUser: jest.fn(),
-    authAPIUser: jest.fn(),
-    isActiveSessionUser: jest.fn()
+vi.mock('../../users/services/userService', () => ({
+    authUser: vi.fn(),
+    getNewUserAPIKey: vi.fn(),
+    logout: vi.fn(),
+    requestRegistrationEmail: vi.fn(),
+    verifyRegistrationLinkToken: vi.fn(),
+    completeRegistration: vi.fn(),
+    getUserById: vi.fn(),
+    deleteUser: vi.fn(),
+    authAPIUser: vi.fn(),
+    isActiveSessionUser: vi.fn()
 }));
 
-jest.mock('../../users/services/passwordResetService', () => ({
-    sendPasswordResetToken: jest.fn(),
-    resetPassword: jest.fn()
+vi.mock('../../users/services/passwordResetService', () => ({
+    sendPasswordResetToken: vi.fn(),
+    resetPassword: vi.fn()
 }));
 
-jest.mock('../../search/searchService', () => ({
-    queryLocation: jest.fn()
+vi.mock('../../search/searchService', () => ({
+    queryLocation: vi.fn()
 }));
 
-jest.mock('../../extracts/dataExtractService', () => ({
-    listDataExtracts: jest.fn(),
-    getDataExtractById: jest.fn()
+vi.mock('../../extracts/dataExtractService', () => ({
+    listDataExtracts: vi.fn(),
+    getDataExtractById: vi.fn()
 }));
 
-jest.mock('../../leaderboard/leaderboardService', () => ({
-    getLeaders: jest.fn()
+vi.mock('../../leaderboard/leaderboardService', () => ({
+    getLeaders: vi.fn()
 }));
 
-jest.mock('../../buildings/services/base', () => ({
-    getBuildingById: jest.fn(),
-    editBuilding: jest.fn(),
-    getBuildingUserAttributesById: jest.fn(),
-    getBuildingEditHistory: jest.fn(),
-    getLatestRevisionId: jest.fn(),
-    queryBuildingsAtPoint: jest.fn(),
-    getUserVerifiedAttributes: jest.fn(),
-    verifyBuildingAttributes: jest.fn()
+vi.mock('../../buildings/services/base', () => ({
+    getBuildingById: vi.fn(),
+    editBuilding: vi.fn(),
+    getBuildingUserAttributesById: vi.fn(),
+    getBuildingEditHistory: vi.fn(),
+    getLatestRevisionId: vi.fn(),
+    queryBuildingsAtPoint: vi.fn(),
+    getUserVerifiedAttributes: vi.fn(),
+    verifyBuildingAttributes: vi.fn()
 }));
 
-jest.mock('../../dataAccess/building', () => ({
-    getBuildingData: jest.fn()
+vi.mock('../../dataAccess/building', () => ({
+    getBuildingData: vi.fn()
 }));
 
-jest.mock('../../dataAccess/verify', () => ({
-    updateBuildingUserVerifiedAttribute: jest.fn(),
-    removeBuildingUserVerifiedAttribute: jest.fn()
+vi.mock('../../dataAccess/verify', () => ({
+    updateBuildingUserVerifiedAttribute: vi.fn(),
+    removeBuildingUserVerifiedAttribute: vi.fn()
 }));
 
-const mockedUserService = userService as jest.Mocked<typeof userService>;
-const mockedPasswordResetService = passwordResetService as jest.Mocked<typeof passwordResetService>;
-const mockedSearchService = searchService as jest.Mocked<typeof searchService>;
-const mockedExtractService = dataExtractService as jest.Mocked<typeof dataExtractService>;
-const mockedLeaderboardService = leaderboardService as jest.Mocked<typeof leaderboardService>;
-const mockedBuildingService = buildingService as jest.Mocked<typeof buildingService>;
-const mockedBuildingDA = buildingDataAccess as jest.Mocked<typeof buildingDataAccess>;
-const mockedVerifyDA = verifyDataAccess as jest.Mocked<typeof verifyDataAccess>;
+const mockedUserService = userService as Mocked<typeof userService>;
+const mockedPasswordResetService = passwordResetService as Mocked<typeof passwordResetService>;
+const mockedSearchService = searchService as Mocked<typeof searchService>;
+const mockedExtractService = dataExtractService as Mocked<typeof dataExtractService>;
+const mockedLeaderboardService = leaderboardService as Mocked<typeof leaderboardService>;
+const mockedBuildingService = buildingService as Mocked<typeof buildingService>;
+const mockedBuildingDA = buildingDataAccess as Mocked<typeof buildingDataAccess>;
+const mockedVerifyDA = verifyDataAccess as Mocked<typeof verifyDataAccess>;
 
 const flushAsync = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -92,13 +93,13 @@ function createMockRes() {
         body: undefined,
         headersSent: false,
         headers: {} as Record<string, string>,
-        setHeader: jest.fn((name: string, value: string) => {
+        setHeader: vi.fn((name: string, value: string) => {
             res.headers[name.toLowerCase()] = value;
         }),
-        clearCookie: jest.fn(),
-        status: jest.fn(),
-        send: jest.fn(),
-        json: jest.fn()
+        clearCookie: vi.fn(),
+        status: vi.fn(),
+        send: vi.fn(),
+        json: vi.fn()
     };
     res.status.mockImplementation((code: number) => {
         res.statusCode = code;
@@ -116,15 +117,15 @@ function createMockRes() {
 }
 
 describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
-    let consoleErrorSpy: jest.SpyInstance;
-    let consoleLogSpy: jest.SpyInstance;
+    let consoleErrorSpy: MockInstance;
+    let consoleLogSpy: MockInstance;
     const originalOrigin = process.env.WEBAPP_ORIGIN;
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         process.env.WEBAPP_ORIGIN = 'https://example.org';
-        consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     });
 
     afterEach(() => {
@@ -155,7 +156,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
             const req: any = { body: { username: 'test_user', password: 'wrong' }, session: {} };
             const res = createMockRes();
 
-            authController.login(req, res, jest.fn());
+            authController.login(req, res, vi.fn());
             await flushAsync();
 
             expect(res.statusCode).toBe(401);
@@ -173,7 +174,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
             const req: any = { body: { username: 'test_user', password: 'wrong' }, session: {} };
             const res = createMockRes();
 
-            authController.login(req, res, jest.fn());
+            authController.login(req, res, vi.fn());
             await flushAsync();
 
             expect(res.statusCode).toBe(429);
@@ -192,7 +193,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
             const req: any = { body: { username: 'test_user', password: 'ExamplePass2026!' }, session: {} };
             const res = createMockRes();
 
-            authController.login(req, res, jest.fn());
+            authController.login(req, res, vi.fn());
             await flushAsync();
 
             expect(res.statusCode).toBe(403);
@@ -207,7 +208,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
             const req: any = { body: { username: 'test_user', password: 'ExamplePass2026!' }, session: {} };
             const res = createMockRes();
 
-            authController.login(req, res, jest.fn());
+            authController.login(req, res, vi.fn());
             await flushAsync();
 
             expect(res.statusCode).toBe(200);
@@ -220,7 +221,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
     describe('Error leakage prevention (no raw Error objects in responses) & 401 enforcement', () => {
         it('authController.generateApiKey returns 401 without session and 500 without leaking raw Error on failure', async () => {
             const unauthRes = createMockRes();
-            authController.generateApiKey({ session: {} } as any, unauthRes, jest.fn());
+            authController.generateApiKey({ session: {} } as any, unauthRes, vi.fn());
             await flushAsync();
             expect(unauthRes.statusCode).toBe(401);
             expect(unauthRes.headers['cache-control']).toBe('no-store');
@@ -228,7 +229,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
             const secretErr = Object.assign(new Error('SQL syntax error'), { code: '42601', query: 'SELECT secret' });
             mockedUserService.getNewUserAPIKey.mockRejectedValueOnce(secretErr);
             const errRes = createMockRes();
-            authController.generateApiKey({ session: { user_id: 'uid-1' } } as any, errRes, jest.fn());
+            authController.generateApiKey({ session: { user_id: 'uid-1' } } as any, errRes, vi.fn());
             await flushAsync();
             expect(errRes.statusCode).toBe(500);
             expect(errRes.body).toEqual({ error: 'Failed to generate API key.' });
@@ -238,16 +239,16 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
 
         it('userController.getCurrentUser returns 401 without session, cleans stale session when user missing, and returns safe 500 on DB failure', async () => {
             const unauthRes = createMockRes();
-            userController.getCurrentUser({ session: {} } as any, unauthRes, jest.fn());
+            userController.getCurrentUser({ session: {} } as any, unauthRes, vi.fn());
             await flushAsync();
             expect(unauthRes.statusCode).toBe(401);
             expect(unauthRes.headers['cache-control']).toBe('no-store');
 
             mockedUserService.getUserById.mockResolvedValueOnce(undefined);
             mockedUserService.logout.mockResolvedValueOnce(undefined);
-            const staleReq: any = { session: { user_id: 'deleted-uid' }, app: { get: jest.fn().mockReturnValue('development') } };
+            const staleReq: any = { session: { user_id: 'deleted-uid' }, app: { get: vi.fn().mockReturnValue('development') } };
             const staleRes = createMockRes();
-            userController.getCurrentUser(staleReq, staleRes, jest.fn());
+            userController.getCurrentUser(staleReq, staleRes, vi.fn());
             await flushAsync();
             expect(staleRes.statusCode).toBe(401);
             expect(mockedUserService.logout).toHaveBeenCalledWith(staleReq.session);
@@ -255,7 +256,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
 
             mockedUserService.getUserById.mockRejectedValueOnce(new DatabaseError('connection reset'));
             const dbErrRes = createMockRes();
-            userController.getCurrentUser({ session: { user_id: 'uid-1' } } as any, dbErrRes, jest.fn());
+            userController.getCurrentUser({ session: { user_id: 'uid-1' } } as any, dbErrRes, vi.fn());
             await flushAsync();
             expect(dbErrRes.statusCode).toBe(500);
             expect(dbErrRes.body).toEqual({ error: 'Server error' });
@@ -264,7 +265,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
 
         it('searchController.searchLocations returns 400 on missing/blank query and forwards DB errors to next() without res.send(error)', async () => {
             const emptyRes = createMockRes();
-            searchController.searchLocations({ query: { q: '   ' } } as any, emptyRes, jest.fn());
+            searchController.searchLocations({ query: { q: '   ' } } as any, emptyRes, vi.fn());
             await flushAsync();
             expect(emptyRes.statusCode).toBe(400);
             expect(emptyRes.body).toEqual({ error: 'Please provide a search term' });
@@ -272,7 +273,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
             const dbErr = new DatabaseError('pg down');
             mockedSearchService.queryLocation.mockRejectedValueOnce(dbErr);
             const failRes = createMockRes();
-            const next = jest.fn();
+            const next = vi.fn();
             searchController.searchLocations({ query: { q: 'Poznan' } } as any, failRes, next);
             await flushAsync();
             expect(failRes.send).not.toHaveBeenCalled();
@@ -296,7 +297,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
                 }
             };
             const dupRes = createMockRes();
-            userController.completeRegistration(req, dupRes, jest.fn());
+            userController.completeRegistration(req, dupRes, vi.fn());
             await flushAsync();
             expect(dupRes.statusCode).toBe(409);
             expect(dupRes.headers['cache-control']).toBe('no-store');
@@ -307,7 +308,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
                 statusCode: 400
             });
             const badTokenRes = createMockRes();
-            userController.completeRegistration(req, badTokenRes, jest.fn());
+            userController.completeRegistration(req, badTokenRes, vi.fn());
             await flushAsync();
             expect(badTokenRes.statusCode).toBe(400);
             expect(badTokenRes.body).toEqual({ error: 'Link rejestracyjny jest nieprawidłowy lub wygasł.' });
@@ -315,33 +316,33 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
 
         it('returns 400 for invalid stage-2 resetPassword requests and 202 for stage-1', async () => {
             const resEmpty = createMockRes();
-            userController.resetPassword({ body: {}, session: {} } as any, resEmpty, jest.fn());
+            userController.resetPassword({ body: {}, session: {} } as any, resEmpty, vi.fn());
             await flushAsync();
             expect(resEmpty.statusCode).toBe(400);
             expect(resEmpty.headers['cache-control']).toBe('no-store');
 
             const resNoPass = createMockRes();
-            userController.resetPassword({ body: { token: 'abc' }, session: {} } as any, resNoPass, jest.fn());
+            userController.resetPassword({ body: { token: 'abc' }, session: {} } as any, resNoPass, vi.fn());
             await flushAsync();
             expect(resNoPass.statusCode).toBe(400);
 
             mockedPasswordResetService.resetPassword.mockRejectedValueOnce(new TokenVerificationError('invalid'));
             const resBadTok = createMockRes();
-            userController.resetPassword({ body: { token: 'abc', password: 'ExamplePass2026!' }, session: {} } as any, resBadTok, jest.fn());
+            userController.resetPassword({ body: { token: 'abc', password: 'ExamplePass2026!' }, session: {} } as any, resBadTok, vi.fn());
             await flushAsync();
             expect(resBadTok.statusCode).toBe(400);
             expect(resBadTok.body).toEqual({ error: 'Could not verify token' });
 
             mockedPasswordResetService.resetPassword.mockRejectedValueOnce(new ValidationError('Weak password'));
             const resWeakPass = createMockRes();
-            userController.resetPassword({ body: { token: 'abc', password: 'weak' }, session: {} } as any, resWeakPass, jest.fn());
+            userController.resetPassword({ body: { token: 'abc', password: 'weak' }, session: {} } as any, resWeakPass, vi.fn());
             await flushAsync();
             expect(resWeakPass.statusCode).toBe(400);
             expect(resWeakPass.body).toEqual({ error: 'Weak password' });
 
             mockedPasswordResetService.sendPasswordResetToken.mockResolvedValueOnce(undefined);
             const resStage1 = createMockRes();
-            userController.resetPassword({ body: { email: 'user@example.org' }, session: {} } as any, resStage1, jest.fn());
+            userController.resetPassword({ body: { email: 'user@example.org' }, session: {} } as any, resStage1, vi.fn());
             await flushAsync();
             expect(resStage1.statusCode).toBe(202);
             expect(resStage1.body).toEqual({ success: true });
@@ -354,7 +355,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
             parseErr.status = 400;
             parseErr.type = 'entity.parse.failed';
             const res400 = createMockRes();
-            apiErrorHandler(parseErr, {} as any, res400, jest.fn());
+            apiErrorHandler(parseErr, {} as any, res400, vi.fn());
             expect(res400.statusCode).toBe(400);
             expect(res400.body).toEqual({ error: 'Invalid JSON payload' });
 
@@ -362,27 +363,27 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
             largeErr.status = 413;
             largeErr.type = 'entity.too.large';
             const res413 = createMockRes();
-            apiErrorHandler(largeErr, {} as any, res413, jest.fn());
+            apiErrorHandler(largeErr, {} as any, res413, vi.fn());
             expect(res413.statusCode).toBe(413);
             expect(res413.body).toEqual({ error: 'Request payload too large' });
         });
 
         it('maps NotFoundError to 404, ConflictError/InvalidOperationError to 409, and UserError to 400', () => {
             const res404 = createMockRes();
-            apiErrorHandler(new NotFoundError('Building ID 999 does not exist'), {} as any, res404, jest.fn());
+            apiErrorHandler(new NotFoundError('Building ID 999 does not exist'), {} as any, res404, vi.fn());
             expect(res404.statusCode).toBe(404);
             expect(res404.body).toEqual({ error: 'Building ID 999 does not exist' });
 
             const res409a = createMockRes();
-            apiErrorHandler(new ConflictError('Value mismatch'), {} as any, res409a, jest.fn());
+            apiErrorHandler(new ConflictError('Value mismatch'), {} as any, res409a, vi.fn());
             expect(res409a.statusCode).toBe(409);
 
             const res409b = createMockRes();
-            apiErrorHandler(new InvalidOperationError('Already verified'), {} as any, res409b, jest.fn());
+            apiErrorHandler(new InvalidOperationError('Already verified'), {} as any, res409b, vi.fn());
             expect(res409b.statusCode).toBe(409);
 
             const res400 = createMockRes();
-            apiErrorHandler(new UserError('Invalid payload'), {} as any, res400, jest.fn());
+            apiErrorHandler(new UserError('Invalid payload'), {} as any, res400, vi.fn());
             expect(res400.statusCode).toBe(400);
         });
 
@@ -392,7 +393,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
                 query: "SELECT crypt('SuperSecretPass!', pass) FROM users"
             });
             const res500 = createMockRes();
-            apiErrorHandler(rawPgErr, {} as any, res500, jest.fn());
+            apiErrorHandler(rawPgErr, {} as any, res500, vi.fn());
 
             expect(res500.statusCode).toBe(500);
             expect(res500.body).toEqual({ error: 'Server error' });
@@ -443,7 +444,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
                 { lat: '', lng: '20' }
             ]) {
                 const res = createMockRes();
-                buildingSpatialController.getBuildingsByLocation({ query } as any, res, jest.fn());
+                buildingSpatialController.getBuildingsByLocation({ query } as any, res, vi.fn());
                 await flushAsync();
                 expect(res.statusCode).toBe(400);
             }
@@ -452,25 +453,25 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
 
         it('buildingCoreController and buildingVerifyController enforce 401 and no-store when unauthenticated', async () => {
             const res1 = createMockRes();
-            buildingCoreController.getBuildingById({ params: { lokalizacja_id_budynku: '42' }, query: { user_attributes: 'true' }, session: {} } as any, res1, jest.fn());
+            buildingCoreController.getBuildingById({ params: { lokalizacja_id_budynku: '42' }, query: { user_attributes: 'true' }, session: {} } as any, res1, vi.fn());
             await flushAsync();
             expect(res1.statusCode).toBe(401);
             expect(res1.headers['cache-control']).toBe('no-store');
 
             const res2 = createMockRes();
-            buildingCoreController.updateBuildingById({ params: { lokalizacja_id_budynku: '42' }, query: {}, body: {}, session: {} } as any, res2, jest.fn());
+            buildingCoreController.updateBuildingById({ params: { lokalizacja_id_budynku: '42' }, query: {}, body: {}, session: {} } as any, res2, vi.fn());
             await flushAsync();
             expect(res2.statusCode).toBe(401);
             expect(res2.headers['cache-control']).toBe('no-store');
 
             const res3 = createMockRes();
-            buildingVerifyController.getUserVerifiedAttributes({ params: { lokalizacja_id_budynku: '42' }, session: {} } as any, res3, jest.fn());
+            buildingVerifyController.getUserVerifiedAttributes({ params: { lokalizacja_id_budynku: '42' }, session: {} } as any, res3, vi.fn());
             await flushAsync();
             expect(res3.statusCode).toBe(401);
             expect(res3.headers['cache-control']).toBe('no-store');
 
             const res4 = createMockRes();
-            buildingVerifyController.verifyBuildingAttributes({ params: { lokalizacja_id_budynku: '42' }, body: {}, session: {} } as any, res4, jest.fn());
+            buildingVerifyController.verifyBuildingAttributes({ params: { lokalizacja_id_budynku: '42' }, body: {}, session: {} } as any, res4, vi.fn());
             await flushAsync();
             expect(res4.statusCode).toBe(401);
             expect(res4.headers['cache-control']).toBe('no-store');
@@ -483,7 +484,7 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
             extractController.getDataExtract(
                 { method: 'GET', originalUrl: '/api/extracts/999', params: { extract_id: '999' }, session: { user_id: '00000000-0000-4000-8000-000000000001' } } as any,
                 res,
-                jest.fn()
+                vi.fn()
             );
             await flushAsync();
             expect(res.statusCode).toBe(404);
@@ -492,18 +493,18 @@ describe('HTTP Status Codes, Cache-Control & API Security Hardening', () => {
 
         it('leaderboardController rejects invalid number_limit/time_limit with 400 and allows valid values', async () => {
             const badRes1 = createMockRes();
-            leaderboardController.getLeaders({ query: { number_limit: 'abc' } } as any, badRes1, jest.fn());
+            leaderboardController.getLeaders({ query: { number_limit: 'abc' } } as any, badRes1, vi.fn());
             await flushAsync();
             expect(badRes1.statusCode).toBe(400);
 
             const badRes2 = createMockRes();
-            leaderboardController.getLeaders({ query: { time_limit: 'yesterday' } } as any, badRes2, jest.fn());
+            leaderboardController.getLeaders({ query: { time_limit: 'yesterday' } } as any, badRes2, vi.fn());
             await flushAsync();
             expect(badRes2.statusCode).toBe(400);
 
             mockedLeaderboardService.getLeaders.mockResolvedValueOnce([]);
             const okRes = createMockRes();
-            leaderboardController.getLeaders({ query: { number_limit: '10', time_limit: '-1' } } as any, okRes, jest.fn());
+            leaderboardController.getLeaders({ query: { number_limit: '10', time_limit: '-1' } } as any, okRes, vi.fn());
             await flushAsync();
             expect(okRes.statusCode).toBe(200);
             expect(mockedLeaderboardService.getLeaders).toHaveBeenCalledWith(10, -1);

@@ -1,3 +1,4 @@
+import type { Mock, MockInstance } from 'vitest';
 import { AUDIT_EVENTS } from '../auditEvents';
 import {
     logAuditEvent,
@@ -7,19 +8,19 @@ import {
 } from '../auditLogger';
 import { insertAuditLog } from '../../dataAccess/auditLog';
 
-jest.mock('../../dataAccess/auditLog', () => ({
-    insertAuditLog: jest.fn()
+vi.mock('../../dataAccess/auditLog', () => ({
+    insertAuditLog: vi.fn()
 }));
 
-const mockedInsertAuditLog = insertAuditLog as jest.Mock;
+const mockedInsertAuditLog = insertAuditLog as Mock;
 
 describe('Audit Events & Logger', () => {
     const savedEnv = { ...process.env };
-    let consoleErrorSpy: jest.SpyInstance;
+    let consoleErrorSpy: MockInstance;
 
     beforeEach(() => {
-        jest.clearAllMocks();
-        consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.clearAllMocks();
+        consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         for (const key of Object.keys(process.env)) {
             if (!(key in savedEnv)) {
                 delete process.env[key];

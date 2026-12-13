@@ -33,12 +33,12 @@ server.disable('x-powered-by');
 server.use(helmet(createHelmetOptions(isProduction)));
 server.use(permissionsPolicyMiddleware);
 
-// serve static files
-const publicDir = process.env.RAZZLE_PUBLIC_DIR;
-if (publicDir == undefined) {
-    throw new Error('RAZZLE_PUBLIC_DIR is not set');
+// serve static files (paths relative to the app directory, the working directory of the server)
+server.use(express.static('public'));
+if (import.meta.env.PROD) {
+    // browser bundle built by 'vite build'; in development the Vite dev server serves it
+    server.use('/assets', express.static('build/client/assets'));
 }
-server.use(express.static(publicDir));
 
 // serve map tiles BEFORE session middleware to avoid touching user_sessions on tile bursts
 server.use('/tiles', tileserver);

@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { FieldTypeError, InvalidFieldError } from '../../../../errors';
 import { buildingAttributesConfig } from '../../../../config/dataFields';
 import {
@@ -7,10 +8,10 @@ import {
 import { validateChangeSet, validateFieldChange, validateFieldValue } from '../validateUpdate';
 
 describe('Building Update Validation (validateUpdate)', () => {
-    let consoleLogSpy: jest.SpyInstance;
+    let consoleLogSpy: MockInstance;
 
     beforeEach(() => {
-        consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     });
 
     afterEach(() => {

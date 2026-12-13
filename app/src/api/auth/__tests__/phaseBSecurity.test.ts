@@ -1,4 +1,4 @@
-jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
+vi.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: vi.fn().mockResolvedValue(undefined) }));
 import { enforceAbsoluteSessionTimeout, SESSION_COOKIE_NAME } from '../../common/sessionConfig';
 import authController from '../authController';
 import userController from '../../users/userController';
@@ -9,13 +9,13 @@ function createMockRes() {
     const res: any = {
         statusCode: 200,
         body: undefined,
-        setHeader: jest.fn(),
-        clearCookie: jest.fn(),
-        status: jest.fn((code: number) => {
+        setHeader: vi.fn(),
+        clearCookie: vi.fn(),
+        status: vi.fn((code: number) => {
             res.statusCode = code;
             return res;
         }),
-        send: jest.fn((payload: any) => {
+        send: vi.fn((payload: any) => {
             res.body = payload;
             return res;
         })
@@ -28,7 +28,7 @@ const flushAsync = () => new Promise(resolve => setTimeout(resolve, 0));
 describe('Phase B Session Hardening, Account Controls, and Input Guards', () => {
     it('enforces absolute session timeout and destroys expired sessions', () => {
         const middleware = enforceAbsoluteSessionTimeout(false);
-        const destroy = jest.fn((cb: () => void) => cb());
+        const destroy = vi.fn((cb: () => void) => cb());
         const req: any = {
             session: {
                 user_id: '00000000-0000-4000-8000-000000000001',
@@ -37,7 +37,7 @@ describe('Phase B Session Hardening, Account Controls, and Input Guards', () => 
             }
         };
         const res = createMockRes();
-        const next = jest.fn();
+        const next = vi.fn();
 
         middleware(req, res, next);
 
@@ -53,7 +53,7 @@ describe('Phase B Session Hardening, Account Controls, and Input Guards', () => 
             body: { username: 'test_user', password: 'ExamplePass2026!' }
         };
         const res = createMockRes();
-        authController.login(req, res, jest.fn());
+        authController.login(req, res, vi.fn());
         await flushAsync();
 
         expect(res.statusCode).toBe(400);
@@ -61,17 +61,17 @@ describe('Phase B Session Hardening, Account Controls, and Input Guards', () => 
     });
 
     it('regenerates session and sets created_at on successful login', async () => {
-        const authSpy = jest.spyOn(userService, 'authUser').mockResolvedValue({
+        const authSpy = vi.spyOn(userService, 'authUser').mockResolvedValue({
             user_id: '00000000-0000-4000-8000-000000000001'
         });
-        const regenerate = jest.fn((cb: (err?: any) => void) => cb());
+        const regenerate = vi.fn((cb: (err?: any) => void) => cb());
         const req: any = {
             session: { regenerate },
             body: { username: 'test_user', password: 'ExamplePass2026!' }
         };
         const res = createMockRes();
 
-        authController.login(req, res, jest.fn());
+        authController.login(req, res, vi.fn());
         await flushAsync();
 
         expect(regenerate).toHaveBeenCalledTimes(1);
@@ -82,12 +82,12 @@ describe('Phase B Session Hardening, Account Controls, and Input Guards', () => 
     });
 
     it('revokes all sessions on POST /api/users/me/logout-all', async () => {
-        const revokeSpy = jest.spyOn(userService, 'revokeUserSessions').mockResolvedValue(2);
-        const logoutSpy = jest.spyOn(userService, 'logout').mockResolvedValue(undefined);
+        const revokeSpy = vi.spyOn(userService, 'revokeUserSessions').mockResolvedValue(2);
+        const logoutSpy = vi.spyOn(userService, 'logout').mockResolvedValue(undefined);
         const req: any = { session: { user_id: '00000000-0000-4000-8000-000000000001' } };
         const res = createMockRes();
 
-        userController.logoutAllDevices(req, res, jest.fn());
+        userController.logoutAllDevices(req, res, vi.fn());
         await flushAsync();
 
         expect(revokeSpy).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001');
@@ -99,11 +99,11 @@ describe('Phase B Session Hardening, Account Controls, and Input Guards', () => 
     });
 
     it('revokes API key on DELETE /api/users/me/api-key', async () => {
-        const revokeKeySpy = jest.spyOn(userService, 'revokeUserAPIKey').mockResolvedValue({ success: true });
+        const revokeKeySpy = vi.spyOn(userService, 'revokeUserAPIKey').mockResolvedValue({ success: true });
         const req: any = { session: { user_id: '00000000-0000-4000-8000-000000000001' } };
         const res = createMockRes();
 
-        userController.revokeApiKey(req, res, jest.fn());
+        userController.revokeApiKey(req, res, vi.fn());
         await flushAsync();
 
         expect(revokeKeySpy).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001');
@@ -116,7 +116,7 @@ describe('Phase B Session Hardening, Account Controls, and Input Guards', () => 
         const req: any = { query: { q: 'a'.repeat(101) } };
         const res = createMockRes();
 
-        searchController.searchLocations(req, res, jest.fn());
+        searchController.searchLocations(req, res, vi.fn());
         await flushAsync();
 
         expect(res.statusCode).toBe(400);

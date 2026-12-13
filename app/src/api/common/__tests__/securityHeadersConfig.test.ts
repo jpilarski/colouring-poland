@@ -11,15 +11,15 @@ function runMiddleware(
     const headers: Record<string, string | string[]> = {};
     const req: any = {};
     const res: any = {
-        setHeader: jest.fn((name: string, value: string | string[]) => {
+        setHeader: vi.fn((name: string, value: string | string[]) => {
             headers[name.toLowerCase()] = value;
         }),
-        removeHeader: jest.fn((name: string) => {
+        removeHeader: vi.fn((name: string) => {
             delete headers[name.toLowerCase()];
         }),
-        getHeader: jest.fn((name: string) => headers[name.toLowerCase()])
+        getHeader: vi.fn((name: string) => headers[name.toLowerCase()])
     };
-    const next = jest.fn();
+    const next = vi.fn();
 
     middleware(req, res, next);
 

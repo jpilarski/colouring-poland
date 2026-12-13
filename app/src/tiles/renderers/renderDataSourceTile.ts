@@ -2,6 +2,8 @@ import mapnik from "@mapnik/mapnik";
 import path from 'path';
 import { promisify } from "util";
 
+import polygonStyle from '../../../map_styles/polygon.xml?raw';
+
 import { TableDefinitionFunction, VariablesFunction, Tile, TileParams } from "../types";
 import { getBbox, TILE_SIZE } from "../util";
 import { ConcurrencySemaphore, parseMaxConcurrency } from "./concurrencySemaphore";
@@ -29,7 +31,11 @@ if (mapnik.register_default_input_plugins) {
 // register fonts for text rendering
 mapnik.register_default_fonts();
 
-const stylePath = path.join(__dirname, 'map_styles', 'polygon.xml');
+// polygon.xml is bundled as a string, so tell mapnik where relative file
+// references in it should resolve from. Resolved against the working directory
+// (the app directory, as for public/ in src/server.tsx), because __dirname is not
+// defined when the Vite dev server loads this file as an ES module.
+const MAP_STYLES_DIR = path.resolve('map_styles');
 const mapnikSemaphore = new ConcurrencySemaphore(parseMaxConcurrency(process.env.TILES_MAX_CONCURRENCY));
 
 async function renderDataSourceTile(
@@ -56,7 +62,7 @@ async function renderDataSourceTile(
     layer.datasource = postgis;
     layer.styles = [tileset];
 
-    map = await promisify(map.load.bind(map))(stylePath, { strict: true });
+    map = await promisify(map.fromString.bind(map))(polygonStyle, { strict: true, base: MAP_STYLES_DIR });
 
     map.add_layer(layer);
     const im = new mapnik.Image(map.width, map.height);

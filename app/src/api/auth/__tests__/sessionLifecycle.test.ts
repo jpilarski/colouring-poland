@@ -1,31 +1,32 @@
-jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
+import type { MockInstance, Mocked } from 'vitest';
+vi.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: vi.fn().mockResolvedValue(undefined) }));
 import authController from '../authController';
 import userController from '../../users/userController';
 import * as userService from '../../users/services/userService';
 import * as passwordResetService from '../../users/services/passwordResetService';
 import { SESSION_COOKIE_NAME } from '../../common/sessionConfig';
 
-jest.mock('../../users/services/userService', () => ({
-    authUser: jest.fn(),
-    getNewUserAPIKey: jest.fn(),
-    logout: jest.fn(),
-    deleteUser: jest.fn(),
-    verifyUserPassword: jest.fn(),
-    revokeUserAPIKey: jest.fn(),
-    revokeUserSessions: jest.fn(),
-    requestRegistrationEmail: jest.fn(),
-    verifyRegistrationLinkToken: jest.fn(),
-    completeRegistration: jest.fn(),
-    getUserById: jest.fn()
+vi.mock('../../users/services/userService', () => ({
+    authUser: vi.fn(),
+    getNewUserAPIKey: vi.fn(),
+    logout: vi.fn(),
+    deleteUser: vi.fn(),
+    verifyUserPassword: vi.fn(),
+    revokeUserAPIKey: vi.fn(),
+    revokeUserSessions: vi.fn(),
+    requestRegistrationEmail: vi.fn(),
+    verifyRegistrationLinkToken: vi.fn(),
+    completeRegistration: vi.fn(),
+    getUserById: vi.fn()
 }));
 
-jest.mock('../../users/services/passwordResetService', () => ({
-    sendPasswordResetToken: jest.fn(),
-    resetPassword: jest.fn()
+vi.mock('../../users/services/passwordResetService', () => ({
+    sendPasswordResetToken: vi.fn(),
+    resetPassword: vi.fn()
 }));
 
-const mockedUserService = userService as jest.Mocked<typeof userService>;
-const mockedPasswordResetService = passwordResetService as jest.Mocked<typeof passwordResetService>;
+const mockedUserService = userService as Mocked<typeof userService>;
+const mockedPasswordResetService = passwordResetService as Mocked<typeof passwordResetService>;
 
 const flushAsync = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -33,10 +34,10 @@ function createMockRes() {
     const res: any = {
         statusCode: 200,
         body: undefined,
-        setHeader: jest.fn(),
-        clearCookie: jest.fn(),
-        status: jest.fn(),
-        send: jest.fn()
+        setHeader: vi.fn(),
+        clearCookie: vi.fn(),
+        status: vi.fn(),
+        send: vi.fn()
     };
     res.status.mockImplementation((code: number) => {
         res.statusCode = code;
@@ -50,13 +51,13 @@ function createMockRes() {
 }
 
 describe('Session Lifecycle & Cookie Clearing Controllers', () => {
-    let consoleErrorSpy: jest.SpyInstance;
-    let consoleLogSpy: jest.SpyInstance;
+    let consoleErrorSpy: MockInstance;
+    let consoleLogSpy: MockInstance;
 
     beforeEach(() => {
-        jest.clearAllMocks();
-        consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        vi.clearAllMocks();
+        consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     });
 
     afterEach(() => {
@@ -68,10 +69,10 @@ describe('Session Lifecycle & Cookie Clearing Controllers', () => {
         mockedUserService.logout.mockResolvedValue(undefined);
         const req: any = {
             session: { user_id: '00000000-0000-4000-8000-000000000001' },
-            app: { get: jest.fn().mockReturnValue('development') }
+            app: { get: vi.fn().mockReturnValue('development') }
         };
         const res = createMockRes();
-        const next = jest.fn();
+        const next = vi.fn();
 
         authController.logout(req, res, next);
         await flushAsync();
@@ -91,11 +92,11 @@ describe('Session Lifecycle & Cookie Clearing Controllers', () => {
         mockedUserService.logout.mockResolvedValue(undefined);
         const req: any = {
             session: { user_id: '00000000-0000-4000-8000-000000000001' },
-            app: { get: jest.fn().mockReturnValue('production') }
+            app: { get: vi.fn().mockReturnValue('production') }
         };
         const res = createMockRes();
 
-        authController.logout(req, res, jest.fn());
+        authController.logout(req, res, vi.fn());
         await flushAsync();
 
         expect(res.clearCookie).toHaveBeenCalledWith(SESSION_COOKIE_NAME, {
@@ -111,11 +112,11 @@ describe('Session Lifecycle & Cookie Clearing Controllers', () => {
         mockedUserService.logout.mockRejectedValue(new Error('Store failure'));
         const req: any = {
             session: { user_id: '00000000-0000-4000-8000-000000000001' },
-            app: { get: jest.fn().mockReturnValue('development') }
+            app: { get: vi.fn().mockReturnValue('development') }
         };
         const res = createMockRes();
 
-        authController.logout(req, res, jest.fn());
+        authController.logout(req, res, vi.fn());
         await flushAsync();
 
         expect(res.status).toHaveBeenCalledWith(500);
@@ -130,11 +131,11 @@ describe('Session Lifecycle & Cookie Clearing Controllers', () => {
         const req: any = {
             body: { password: 'ExamplePass2026!' },
             session: { user_id: '00000000-0000-4000-8000-000000000001' },
-            app: { get: jest.fn().mockReturnValue('production') }
+            app: { get: vi.fn().mockReturnValue('production') }
         };
         const res = createMockRes();
 
-        userController.deleteCurrentUser(req, res, jest.fn());
+        userController.deleteCurrentUser(req, res, vi.fn());
         await flushAsync();
 
         expect(mockedUserService.verifyUserPassword).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000001', 'ExamplePass2026!');
@@ -155,11 +156,11 @@ describe('Session Lifecycle & Cookie Clearing Controllers', () => {
         const req: any = {
             body: { token: 'valid_token', password: 'ExamplePass2026!' },
             session: { user_id: '00000000-0000-4000-8000-000000000001' },
-            app: { get: jest.fn().mockReturnValue('development') }
+            app: { get: vi.fn().mockReturnValue('development') }
         };
         const res = createMockRes();
 
-        userController.resetPassword(req, res, jest.fn());
+        userController.resetPassword(req, res, vi.fn());
         await flushAsync();
 
         expect(mockedUserService.logout).toHaveBeenCalledWith(req.session);
@@ -177,11 +178,11 @@ describe('Session Lifecycle & Cookie Clearing Controllers', () => {
         const req: any = {
             body: { token: 'valid_token', password: 'ExamplePass2026!' },
             session: { user_id: '00000000-0000-4000-8000-000000000001' },
-            app: { get: jest.fn().mockReturnValue('development') }
+            app: { get: vi.fn().mockReturnValue('development') }
         };
         const res = createMockRes();
 
-        userController.resetPassword(req, res, jest.fn());
+        userController.resetPassword(req, res, vi.fn());
         await flushAsync();
 
         expect(mockedUserService.logout).not.toHaveBeenCalled();
@@ -203,10 +204,10 @@ describe('Session Lifecycle & Cookie Clearing Controllers', () => {
         const req: any = {
             body: { email: 'user@example.org' },
             session: {},
-            app: { get: jest.fn().mockReturnValue('development') }
+            app: { get: vi.fn().mockReturnValue('development') }
         };
         const res = createMockRes();
-        const next = jest.fn();
+        const next = vi.fn();
 
         try {
             userController.resetPassword(req, res, next);

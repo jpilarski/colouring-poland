@@ -1,4 +1,5 @@
-jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
+import type { Mock, MockInstance, Mocked } from 'vitest';
+vi.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: vi.fn().mockResolvedValue(undefined) }));
 import { generateActivationToken, hashTokenSha256 } from '../../common/tokens';
 import * as userDataAccess from '../../dataAccess/user';
 import { transporter } from '../services/emailService';
@@ -12,57 +13,57 @@ import {
 } from '../services/userService';
 import userController from '../userController';
 
-jest.mock('../../dataAccess/user', () => ({
-    insertUser: jest.fn(),
-    insertRegistrationToken: jest.fn(),
-    countRecentRegistrationTokensByEmail: jest.fn(),
-    verifyRegistrationToken: jest.fn(),
-    deleteRegistrationTokenByHash: jest.fn(),
-    purgeExpiredRegistrationTokens: jest.fn(),
-    existsNonDeletedUserByEmail: jest.fn(),
-    consumeRegistrationTokenAndInsertUser: jest.fn(),
-    selectUserAuthData: jest.fn(),
-    verifyDummyPassword: jest.fn(),
-    recordFailedLoginAttempt: jest.fn(),
-    recordSuccessfulLogin: jest.fn(),
-    selectUserById: jest.fn(),
-    selectUserByEmail: jest.fn(),
-    updateUserAPIKey: jest.fn(),
-    clearUserAPIKey: jest.fn(),
-    verifyUserPasswordById: jest.fn(),
-    selectUserIdByAPIKey: jest.fn(),
-    revokeAllUserSessions: jest.fn(),
-    softDeleteUserById: jest.fn(),
-    hasRecentPasswordResetToken: jest.fn(),
-    invalidateUserPasswordResetTokens: jest.fn(),
-    insertPasswordResetToken: jest.fn(),
-    consumePasswordResetToken: jest.fn(),
-    purgeExpiredPasswordResetTokens: jest.fn(),
-    updateUserPassword: jest.fn()
+vi.mock('../../dataAccess/user', () => ({
+    insertUser: vi.fn(),
+    insertRegistrationToken: vi.fn(),
+    countRecentRegistrationTokensByEmail: vi.fn(),
+    verifyRegistrationToken: vi.fn(),
+    deleteRegistrationTokenByHash: vi.fn(),
+    purgeExpiredRegistrationTokens: vi.fn(),
+    existsNonDeletedUserByEmail: vi.fn(),
+    consumeRegistrationTokenAndInsertUser: vi.fn(),
+    selectUserAuthData: vi.fn(),
+    verifyDummyPassword: vi.fn(),
+    recordFailedLoginAttempt: vi.fn(),
+    recordSuccessfulLogin: vi.fn(),
+    selectUserById: vi.fn(),
+    selectUserByEmail: vi.fn(),
+    updateUserAPIKey: vi.fn(),
+    clearUserAPIKey: vi.fn(),
+    verifyUserPasswordById: vi.fn(),
+    selectUserIdByAPIKey: vi.fn(),
+    revokeAllUserSessions: vi.fn(),
+    softDeleteUserById: vi.fn(),
+    hasRecentPasswordResetToken: vi.fn(),
+    invalidateUserPasswordResetTokens: vi.fn(),
+    insertPasswordResetToken: vi.fn(),
+    consumePasswordResetToken: vi.fn(),
+    purgeExpiredPasswordResetTokens: vi.fn(),
+    updateUserPassword: vi.fn()
 }));
 
-jest.mock('../services/emailService', () => ({
-    transporter: { sendMail: jest.fn() }
+vi.mock('../services/emailService', () => ({
+    transporter: { sendMail: vi.fn() }
 }));
 
-const mockedDA = userDataAccess as jest.Mocked<typeof userDataAccess>;
-const mockedSendMail = transporter.sendMail as jest.Mock;
+const mockedDA = userDataAccess as Mocked<typeof userDataAccess>;
+const mockedSendMail = transporter.sendMail as Mock;
 const flushAsync = () => new Promise(resolve => setTimeout(resolve, 10));
 
 describe('Two-Step Anti-Enumeration Registration (Stage 1 & Stage 2)', () => {
     const originalOrigin = process.env.WEBAPP_ORIGIN;
     const originalDomains = process.env.ALLOWED_EMAIL_DOMAINS;
     const originalMailFrom = process.env.MAIL_FROM;
-    let consoleErrorSpy: jest.SpyInstance;
+    let consoleErrorSpy: MockInstance;
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         resetExistingEmailRateTracker();
         process.env.ALLOWED_EMAIL_DOMAINS = 'example.edu,student.example.edu,institute.org';
         process.env.WEBAPP_ORIGIN = 'https://example.org';
         process.env.MAIL_FROM = 'no-reply@example.org';
         mockedDA.purgeExpiredRegistrationTokens.mockResolvedValue(0);
-        consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     });
 
     afterEach(() => {
@@ -243,8 +244,8 @@ describe('Two-Step Anti-Enumeration Registration (Stage 1 & Stage 2)', () => {
             session: {},
             body: { email: 'a@institute.org', confirm_email: 'b@institute.org' }
         };
-        const resMismatch: any = { setHeader: jest.fn(), status: jest.fn().mockReturnThis(), send: jest.fn() };
-        userController.requestRegistrationEmail(reqMismatch, resMismatch, jest.fn());
+        const resMismatch: any = { setHeader: vi.fn(), status: vi.fn().mockReturnThis(), send: vi.fn() };
+        userController.requestRegistrationEmail(reqMismatch, resMismatch, vi.fn());
         await flushAsync();
         expect(resMismatch.status).toHaveBeenCalledWith(400);
 
@@ -252,8 +253,8 @@ describe('Two-Step Anti-Enumeration Registration (Stage 1 & Stage 2)', () => {
             session: {},
             body: { email: 'User@institute.org', confirm_email: 'user@institute.org ' }
         };
-        const resOk: any = { setHeader: jest.fn(), status: jest.fn().mockReturnThis(), send: jest.fn() };
-        userController.requestRegistrationEmail(reqOk, resOk, jest.fn());
+        const resOk: any = { setHeader: vi.fn(), status: vi.fn().mockReturnThis(), send: vi.fn() };
+        userController.requestRegistrationEmail(reqOk, resOk, vi.fn());
         await flushAsync();
         expect(resOk.status).toHaveBeenCalledWith(202);
         expect(resOk.send).toHaveBeenCalledWith({ success: true, message: REGISTRATION_EMAIL_SENT_MESSAGE });
@@ -270,8 +271,8 @@ describe('Two-Step Anti-Enumeration Registration (Stage 1 & Stage 2)', () => {
                 accepted_terms: true
             }
         };
-        const resComplete: any = { setHeader: jest.fn(), status: jest.fn().mockReturnThis(), send: jest.fn() };
-        userController.completeRegistration(reqComplete, resComplete, jest.fn());
+        const resComplete: any = { setHeader: vi.fn(), status: vi.fn().mockReturnThis(), send: vi.fn() };
+        userController.completeRegistration(reqComplete, resComplete, vi.fn());
         await flushAsync();
         expect(reqComplete.session.user_id).toBeUndefined();
         expect(resComplete.status).toHaveBeenCalledWith(201);

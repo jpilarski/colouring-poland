@@ -1,17 +1,18 @@
+import type { Mock } from 'vitest';
 import * as mapStatsDA from '../../dataAccess/mapStats';
 import mapStatsController, { invalidateMapStatsCache } from '../mapStatsController';
 
-jest.mock('../../dataAccess/mapStats', () => ({
-    selectBuildingMapStats: jest.fn()
+vi.mock('../../dataAccess/mapStats', () => ({
+    selectBuildingMapStats: vi.fn()
 }));
 
-const mockedSelectStats = mapStatsDA.selectBuildingMapStats as jest.Mock;
+const mockedSelectStats = mapStatsDA.selectBuildingMapStats as Mock;
 
 function runController(): Promise<any> {
     return new Promise((resolve, reject) => {
         const req: any = {};
         const res: any = {
-            json: jest.fn((payload: any) => resolve(payload))
+            json: vi.fn((payload: any) => resolve(payload))
         };
         const next = (err?: any) => {
             if (err) reject(err);
@@ -24,7 +25,7 @@ describe('mapStatsController TTL-cache and invalidation', () => {
     const originalTtl = process.env.MAP_STATS_CACHE_TTL_SEC;
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         delete process.env.MAP_STATS_CACHE_TTL_SEC;
         invalidateMapStatsCache();
     });

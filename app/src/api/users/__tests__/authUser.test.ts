@@ -1,4 +1,5 @@
-jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
+import type { MockInstance, Mocked } from 'vitest';
+vi.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: vi.fn().mockResolvedValue(undefined) }));
 import {
     authUser,
     MAX_FAILED_LOGIN_ATTEMPTS,
@@ -8,39 +9,39 @@ import {
 } from '../services/userService';
 import * as userDataAccess from '../../dataAccess/user';
 
-jest.mock('../../dataAccess/user', () => ({
-    insertUser: jest.fn(),
-    insertRegistrationToken: jest.fn(),
-    deleteRegistrationTokenByHash: jest.fn(),
-    activateUserByRegistrationToken: jest.fn(),
-    deleteUnactivatedUserById: jest.fn(),
-    selectUserAuthData: jest.fn(),
-    verifyDummyPassword: jest.fn(),
-    recordFailedLoginAttempt: jest.fn(),
-    recordSuccessfulLogin: jest.fn(),
-    selectUserById: jest.fn(),
-    selectUserByEmail: jest.fn(),
-    updateUserAPIKey: jest.fn(),
-    clearUserAPIKey: jest.fn(),
-    verifyUserPasswordById: jest.fn(),
-    selectUserIdByAPIKey: jest.fn(),
-    revokeAllUserSessions: jest.fn(),
-    softDeleteUserById: jest.fn(),
-    invalidateUserPasswordResetTokens: jest.fn(),
-    insertPasswordResetToken: jest.fn(),
-    consumePasswordResetToken: jest.fn(),
-    purgeExpiredPasswordResetTokens: jest.fn(),
-    updateUserPassword: jest.fn()
+vi.mock('../../dataAccess/user', () => ({
+    insertUser: vi.fn(),
+    insertRegistrationToken: vi.fn(),
+    deleteRegistrationTokenByHash: vi.fn(),
+    activateUserByRegistrationToken: vi.fn(),
+    deleteUnactivatedUserById: vi.fn(),
+    selectUserAuthData: vi.fn(),
+    verifyDummyPassword: vi.fn(),
+    recordFailedLoginAttempt: vi.fn(),
+    recordSuccessfulLogin: vi.fn(),
+    selectUserById: vi.fn(),
+    selectUserByEmail: vi.fn(),
+    updateUserAPIKey: vi.fn(),
+    clearUserAPIKey: vi.fn(),
+    verifyUserPasswordById: vi.fn(),
+    selectUserIdByAPIKey: vi.fn(),
+    revokeAllUserSessions: vi.fn(),
+    softDeleteUserById: vi.fn(),
+    invalidateUserPasswordResetTokens: vi.fn(),
+    insertPasswordResetToken: vi.fn(),
+    consumePasswordResetToken: vi.fn(),
+    purgeExpiredPasswordResetTokens: vi.fn(),
+    updateUserPassword: vi.fn()
 }));
 
-const mockedUserDA = userDataAccess as jest.Mocked<typeof userDataAccess>;
+const mockedUserDA = userDataAccess as Mocked<typeof userDataAccess>;
 
 describe('User Authentication & Brute-Force Protection (authUser)', () => {
-    let consoleErrorSpy: jest.SpyInstance;
+    let consoleErrorSpy: MockInstance;
 
     beforeEach(() => {
-        jest.clearAllMocks();
-        consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        vi.clearAllMocks();
+        consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     });
 
     afterEach(() => {

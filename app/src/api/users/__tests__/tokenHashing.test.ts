@@ -1,4 +1,5 @@
-jest.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: jest.fn().mockResolvedValue(undefined) }));
+import type { Mock, Mocked } from 'vitest';
+vi.mock('../../dataAccess/auditLog', () => ({ insertAuditLog: vi.fn().mockResolvedValue(undefined) }));
 import { generateApiKey, generatePasswordResetToken, hashTokenSha256 } from '../../common/tokens';
 import * as userDataAccess from '../../dataAccess/user';
 import { transporter } from '../services/emailService';
@@ -10,46 +11,46 @@ import {
     TokenVerificationError
 } from '../services/passwordResetService';
 
-jest.mock('../../dataAccess/user', () => ({
-    insertUser: jest.fn(),
-    insertRegistrationToken: jest.fn(),
-    deleteRegistrationTokenByHash: jest.fn(),
-    activateUserByRegistrationToken: jest.fn(),
-    deleteUnactivatedUserById: jest.fn(),
-    selectUserAuthData: jest.fn(),
-    verifyDummyPassword: jest.fn(),
-    recordFailedLoginAttempt: jest.fn(),
-    recordSuccessfulLogin: jest.fn(),
-    selectUserById: jest.fn(),
-    selectUserByEmail: jest.fn(),
-    updateUserAPIKey: jest.fn(),
-    clearUserAPIKey: jest.fn(),
-    verifyUserPasswordById: jest.fn(),
-    selectUserIdByAPIKey: jest.fn(),
-    revokeAllUserSessions: jest.fn(),
-    softDeleteUserById: jest.fn(),
-    hasRecentPasswordResetToken: jest.fn(),
-    invalidateUserPasswordResetTokens: jest.fn(),
-    insertPasswordResetToken: jest.fn(),
-    isPasswordInHistory: jest.fn(),
-    peekPasswordResetTokenUserId: jest.fn(),
-    consumePasswordResetToken: jest.fn(),
-    purgeExpiredPasswordResetTokens: jest.fn(),
-    updateUserPassword: jest.fn()
+vi.mock('../../dataAccess/user', () => ({
+    insertUser: vi.fn(),
+    insertRegistrationToken: vi.fn(),
+    deleteRegistrationTokenByHash: vi.fn(),
+    activateUserByRegistrationToken: vi.fn(),
+    deleteUnactivatedUserById: vi.fn(),
+    selectUserAuthData: vi.fn(),
+    verifyDummyPassword: vi.fn(),
+    recordFailedLoginAttempt: vi.fn(),
+    recordSuccessfulLogin: vi.fn(),
+    selectUserById: vi.fn(),
+    selectUserByEmail: vi.fn(),
+    updateUserAPIKey: vi.fn(),
+    clearUserAPIKey: vi.fn(),
+    verifyUserPasswordById: vi.fn(),
+    selectUserIdByAPIKey: vi.fn(),
+    revokeAllUserSessions: vi.fn(),
+    softDeleteUserById: vi.fn(),
+    hasRecentPasswordResetToken: vi.fn(),
+    invalidateUserPasswordResetTokens: vi.fn(),
+    insertPasswordResetToken: vi.fn(),
+    isPasswordInHistory: vi.fn(),
+    peekPasswordResetTokenUserId: vi.fn(),
+    consumePasswordResetToken: vi.fn(),
+    purgeExpiredPasswordResetTokens: vi.fn(),
+    updateUserPassword: vi.fn()
 }));
 
-jest.mock('../services/emailService', () => ({
-    transporter: { sendMail: jest.fn() }
+vi.mock('../services/emailService', () => ({
+    transporter: { sendMail: vi.fn() }
 }));
 
-const mockedDA = userDataAccess as jest.Mocked<typeof userDataAccess>;
-const mockedSendMail = transporter.sendMail as jest.Mock;
+const mockedDA = userDataAccess as Mocked<typeof userDataAccess>;
+const mockedSendMail = transporter.sendMail as Mock;
 
 describe('SHA-256 Hashing for API Keys and Password Reset Tokens', () => {
     const originalMailFrom = process.env.MAIL_FROM;
 
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         process.env.MAIL_FROM = 'no-reply@example.org';
     });
 
