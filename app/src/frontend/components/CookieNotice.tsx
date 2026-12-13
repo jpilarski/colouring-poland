@@ -46,7 +46,7 @@ export const CookieNotice: React.FC = () => {
             aria-label="Informacja o plikach cookies"
         >
             <p className="cookie-notice-text">
-                Serwis Colouring Poland wykorzystuje wyłącznie niezbędne techniczne pliki cookies (utrzymanie sesji logowania).
+                Serwis Colouring Poland wykorzystuje wyłącznie niezbędne techniczne pliki cookies (utrzymanie sesji logowania i ochrona formularzy).
                 Nie stosujemy plików śledzących ani marketingowych. Szczegóły w{' '}
                 <a className="cookie-notice-link" href="/privacy-policy.html#cookies">
                     Polityce Prywatności
