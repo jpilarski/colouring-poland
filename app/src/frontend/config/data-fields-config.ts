@@ -91,7 +91,7 @@ export const buildingUserFields = {
 
 };
 
-export const dataFields = { /* eslint-disable @typescript-eslint/camelcase */
+export const dataFields = { /* eslint-disable camelcase */
     lokalizacja_id_gml: {
         category: Category.Location,
         title: "ID GML (BDOT10k)",

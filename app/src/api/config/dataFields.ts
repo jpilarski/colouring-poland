@@ -47,7 +47,7 @@ export interface DataFieldConfig {
     sqlCast?: 'json' | 'jsonb' | 'kdf_detale_dict[]' | 'za_bariery_dict[]';
 }
 
-export const buildingAttributesConfig = valueType<DataFieldConfig>()({ /* eslint-disable @typescript-eslint/camelcase */
+export const buildingAttributesConfig = valueType<DataFieldConfig>()({ /* eslint-disable camelcase */
     lokalizacja_id_gml: {
         edit: false,
         verify: false

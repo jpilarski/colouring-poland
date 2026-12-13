@@ -256,7 +256,7 @@ const nullableEnumArray = (values: readonly string[]): SomeJSONSchema => ({
 
 const nullableScale1To5: SomeJSONSchema = nullableIntRange(1, 5);
 
-export const fieldSchemaConfig: { [key in keyof typeof allAttributesConfig]: SomeJSONSchema } = { /*eslint-disable @typescript-eslint/camelcase */
+export const fieldSchemaConfig: { [key in keyof typeof allAttributesConfig]: SomeJSONSchema } = { /*eslint-disable camelcase */
     // Location (read-only open data; schemas still enforce verification payload integrity)
     lokalizacja_id_gml: nullableString(128),
     lokalizacja_lat: nullableNumberRange(-90, 90),

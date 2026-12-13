@@ -4,6 +4,14 @@
  * - server code is loaded through Vite on each request, so changes apply without a restart
  */
 import express from 'express';
+// Load app/.env into process.env for local development (Node >= 20.12; shell vars take precedence)
+try {
+    process.loadEnvFile('.env');
+} catch (err) {
+    if (err?.code !== 'ENOENT') {
+        throw err;
+    }
+}
 import { createServer } from 'vite';
 
 const vite = await createServer({
