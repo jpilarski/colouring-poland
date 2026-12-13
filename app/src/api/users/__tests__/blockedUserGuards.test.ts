@@ -114,11 +114,11 @@ describe('Blocked User Guards & Audit Integration', () => {
         mockedDb.tx.mockImplementation(async (cb: (t: any) => Promise<any>) => cb(txTask));
 
         await softDeleteUserById('00000000-0000-4000-8000-000000000001');
-        expect(txTask.none).toHaveBeenCalledWith(expect.stringContaining("set_config('app.audit_handled', 'true', true)"));
+        expect(txTask.none).toHaveBeenCalledWith(expect.stringContaining("SET LOCAL app.audit_handled = 'true'"));
 
         txTask.none.mockClear();
         await updateUserPassword('00000000-0000-4000-8000-000000000001', 'ExamplePass2026!', 5);
-        expect(txTask.none).toHaveBeenCalledWith(expect.stringContaining("set_config('app.audit_handled', 'true', true)"));
+        expect(txTask.none).toHaveBeenCalledWith(expect.stringContaining("SET LOCAL app.audit_handled = 'true'"));
     });
 
     it('rejects blocked session in buildingCoreController.updateBuildingById and clears session', async () => {

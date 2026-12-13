@@ -520,7 +520,7 @@ export async function peekPasswordResetTokenUserId(tokenHash: string): Promise<s
 export async function softDeleteUserById(id: string): Promise<{ success?: boolean; error?: string }> {
     try {
         const deletedRow = await db.tx(async t => {
-            await t.none(`SELECT set_config('app.audit_handled', 'true', true)`);
+            await t.none(`SET LOCAL app.audit_handled = 'true'`);
             const row = await t.oneOrNone<{ user_id: string }>(
                 `UPDATE users
                 SET
@@ -628,7 +628,7 @@ export async function updateUserPassword(
     maxHistoryCount: number = 5
 ): Promise<void> {
     await db.tx(async t => {
-        await t.none(`SELECT set_config('app.audit_handled', 'true', true)`);
+        await t.none(`SET LOCAL app.audit_handled = 'true'`);
         const updated = await t.oneOrNone<{ pass: string }>(
             `UPDATE users
             SET
