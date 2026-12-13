@@ -1,5 +1,5 @@
 import { parseOptionalBooleanEnv } from '../helpers';
-import { getAllLayerNames, getBuildingLayerNames, getDataConfig, getLayerVariables } from "./dataDefinition";
+import { getAllLayerNames, getBuildingLayerNames, getDataConfig, getLayerVariables, getOverlayLayerNames, isOverlayTileset } from "./dataDefinition";
 import { createBlankTile } from "./renderers/createBlankTile";
 import { getTileWithCaching } from "./renderers/getTileWithCaching";
 import { renderDataSourceTile } from "./renderers/renderDataSourceTile";
@@ -25,6 +25,13 @@ const STITCH_THRESHOLD = 12;
  */
 const EXTENT_BBOX: BoundingBox = config.bbox;
 
+const STATIC_TILESETS = new Set([
+    'base_light',
+    'base_night',
+    'base_night_outlines',
+    ...getOverlayLayerNames()
+]);
+
 const allLayersCacheSwitch = parseOptionalBooleanEnv('CACHE_TILES', true);
 const dataLayersCacheSwitch = parseOptionalBooleanEnv('CACHE_DATA_TILES', true);
 let shouldCacheFn: (t: TileParams) => boolean;
@@ -35,7 +42,7 @@ if (!allLayersCacheSwitch) {
     shouldCacheFn = ({ tileset, z }: TileParams) => z <= 18;
 } else {
     shouldCacheFn = ({ tileset, z }: TileParams) =>
-        ['base_light', 'base_night', 'base_night_outlines'].includes(tileset) && z <= 18;
+        STATIC_TILESETS.has(tileset) && z <= 18;
 }
 
 const MIN_ZOOM_FOR_RENDERING_TILES = 9
@@ -49,7 +56,7 @@ if (tileCachePath == undefined) {
 const tileCache = new TileCache(
     tileCachePath,
     {
-        tilesets: getBuildingLayerNames(),
+        tilesets: [...getBuildingLayerNames(), ...getOverlayLayerNames()],
         minZoom: MIN_ZOOM_FOR_RENDERING_TILES,
         maxZoom: MAX_ZOOM_FOR_RENDERING_TILES,
         scales: [1, 2]
@@ -57,7 +64,7 @@ const tileCache = new TileCache(
     shouldCacheFn,
 
     // don't clear on bounding box cache clear tilesets not affected by user-editable data
-    (tileset: string) => tileset !== 'base_light' && tileset !== 'base_night' && tileset !== 'base_night_outlines' && tileset !== 'highlight'
+    (tileset: string) => !STATIC_TILESETS.has(tileset) && tileset !== 'highlight'
 );
 
 const renderBuildingTile = (t: TileParams, d: any) => renderDataSourceTile(t, d, getDataConfig, getLayerVariables);
@@ -67,7 +74,7 @@ function cacheOrCreateBuildingTile(tileParams: TileParams, dataParams: any): Pro
 }
 
 function stitchOrRenderBuildingTile(tileParams: TileParams, dataParams: any): Promise<Tile> {
-    if (tileParams.z <= STITCH_THRESHOLD) {
+    if (tileParams.z <= STITCH_THRESHOLD && !isOverlayTileset(tileParams.tileset)) {
         // stitch tile, using cache recursively
         return stitchTile(tileParams, dataParams, cacheOrCreateBuildingTile);
     } else {

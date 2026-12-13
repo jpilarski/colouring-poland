@@ -963,4 +963,25 @@
             <LineSymbolizer stroke="#888" stroke-width="3.0"/>
         </Rule>
     </Style>
+    <Style name="overlay_dzialki">
+        <Rule>
+            <LineSymbolizer stroke="#b95252" stroke-width="1.0" />
+        </Rule>
+    </Style>
+    <Style name="overlay_lfa">
+        <Rule>
+            <PolygonSymbolizer fill="#e0985c" fill-opacity="1.0" />
+            <LineSymbolizer stroke="#8f5015" stroke-width="1.5" />
+        </Rule>
+    </Style>
+    <Style name="overlay_miasta">
+        <Rule>
+            <LineSymbolizer stroke="#3cff00" stroke-width="2.0" stroke-dasharray="5,5" />
+        </Rule>
+    </Style>
+    <Style name="overlay_powiaty">
+        <Rule>
+            <LineSymbolizer stroke="#00ffd5" stroke-width="1.5" stroke-dasharray="3,3" />
+        </Rule>
+    </Style>
 </Map>

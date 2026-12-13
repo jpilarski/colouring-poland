@@ -1,57 +1,29 @@
-import { GeoJsonObject } from 'geojson';
-import React, { useEffect, useRef, useState } from 'react';
-import { GeoJSON } from 'react-leaflet';
+import React, { useEffect, useRef } from 'react';
+import { TileLayer } from 'react-leaflet';
+import type L from 'leaflet';
 import { useDisplayPreferences } from '../displayPreferences-context';
-import { apiGet } from '../../../api';
+import { getTileLayerUrl } from './get-tile-layer-url';
 
 export function DzialkiLayer() {
-    const [geojson, setGeojson] = useState<GeoJsonObject | null>(null);
-    const [isLoading, setIsLoading] = useState<boolean>(false);
     const { dzialki, dzialkiOpacity } = useDisplayPreferences();
-    const geoJsonRef = useRef<any>(null);
+    const tileLayerRef = useRef<L.TileLayer | null>(null);
 
     useEffect(() => {
-        if (dzialki === "enabled" && !geojson && !isLoading) {
-            setIsLoading(true);
-            apiGet('/geometries/dzialki.geojson')
-                .then(data => {
-                    setGeojson(data as GeoJsonObject);
-                    setIsLoading(false);
-                })
-                .catch(err => {
-                    console.error('Failed to load dzialki.geojson', err);
-                    setIsLoading(false);
-                });
-        }
-    }, [dzialki, geojson, isLoading]);
-
-    useEffect(() => {
-        if (geoJsonRef.current) {
-            geoJsonRef.current.setStyle({
-                color: '#b95252',
-                fill: false,
-                weight: 1,
-                fillOpacity: dzialkiOpacity,
-                opacity: dzialkiOpacity
-            });
-        }
+        tileLayerRef.current?.setOpacity(dzialkiOpacity);
     }, [dzialkiOpacity]);
 
-    if (dzialki === "enabled" && geojson) {
-        return (
-            <GeoJSON
-                ref={geoJsonRef}
-                data={geojson}
-                style={{
-                    color: '#b95252',
-                    fill: false,
-                    weight: 1,
-                    fillOpacity: dzialkiOpacity,
-                    opacity: dzialkiOpacity
-                }}
-            />
-        );
+    if (dzialki !== 'enabled') {
+        return null;
     }
 
-    return null;
+    return (
+        <TileLayer
+            ref={tileLayerRef}
+            url={getTileLayerUrl('overlay_dzialki')}
+            minZoom={9}
+            maxZoom={19}
+            opacity={dzialkiOpacity}
+            detectRetina={false}
+        />
+    );
 }

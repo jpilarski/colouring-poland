@@ -30,4 +30,6 @@ export type BuildingMapTileset =
 
 export type SpecialMapTileset = 'base_light' | 'base_night' | 'base_night_outlines' | 'highlight' | 'number_labels';
 
-export type MapTileset = BuildingMapTileset | SpecialMapTileset;
+export type OverlayMapTileset = 'overlay_dzialki' | 'overlay_lfa' | 'overlay_miasta' | 'overlay_powiaty';
+
+export type MapTileset = BuildingMapTileset | SpecialMapTileset | OverlayMapTileset;

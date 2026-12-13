@@ -131,17 +131,50 @@ const LAYER_QUERIES: Record<string, string> = {
     spoleczenstwo_percepcja_czytelnosc: columnLayer('spoleczenstwo_percepcja_czytelnosc'),
 };
 
+const OVERLAY_LAYER_SLUGS: Record<string, string> = {
+    overlay_dzialki: 'dzialki',
+    overlay_lfa: 'lfa',
+    overlay_miasta: 'miasta',
+    overlay_powiaty: 'powiaty',
+};
+
 const GEOMETRY_FIELD = 'geometry_geom';
+
+function isOverlayTileset(tileset: string): boolean {
+    return Object.prototype.hasOwnProperty.call(OVERLAY_LAYER_SLUGS, tileset);
+}
+
+function getOverlayLayerNames(): string[] {
+    return Object.keys(OVERLAY_LAYER_SLUGS);
+}
 
 function getBuildingLayerNames(): string[] {
     return Object.keys(LAYER_QUERIES).filter(tileset => tileset !== 'highlight');
 }
 
 function getAllLayerNames(): string[] {
-    return Object.keys(LAYER_QUERIES);
+    return [...Object.keys(LAYER_QUERIES), ...Object.keys(OVERLAY_LAYER_SLUGS)];
 }
 
 function getDataConfig(tileset: string): DataConfig {
+    const overlaySlug = OVERLAY_LAYER_SLUGS[tileset];
+    if (overlaySlug !== undefined) {
+        const query = `(
+            SELECT
+                f.feature_id,
+                f.geom AS geometry_geom
+            FROM map_overlay_features AS f
+            JOIN map_layers AS ml
+                ON ml.layer_id = f.layer_id
+            WHERE ml.layer_slug = '${overlaySlug}'
+              AND ml.is_active = true
+        ) AS data`;
+        return {
+            geometry_field: GEOMETRY_FIELD,
+            table: query
+        };
+    }
+
     const table = LAYER_QUERIES[tileset];
     if (table == undefined) {
         throw new Error('Invalid tileset requested');
@@ -181,6 +214,8 @@ function getLayerVariables(tileset: string, dataParams: any): object {
 }
 
 export {
+    isOverlayTileset,
+    getOverlayLayerNames,
     getBuildingLayerNames,
     getAllLayerNames,
     getDataConfig,
