@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import type { SendMailOptions } from 'nodemailer';
 import url, { URL } from 'url';
 
 import { assertPasswordNotCompromised } from '../../common/passwordLeakCheck';
@@ -105,7 +105,7 @@ function getPasswordResetEmail(
     ttlHours: number = getPasswordResetTokenTtlHours(),
     username?: string,
     isInactivityBlocked: boolean = false
-): nodemailer.SendMailOptions {
+): SendMailOptions {
     const linkUrl = new URL(siteOrigin);
     linkUrl.pathname = '/password-reset.html';
     linkUrl.search = `?token=${encodeURIComponent(token)}`;

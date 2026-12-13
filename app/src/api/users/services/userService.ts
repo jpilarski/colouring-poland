@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import type { SendMailOptions } from 'nodemailer';
 import url, { URL } from 'url';
 
 import {
@@ -131,7 +131,7 @@ function getRegistrationLinkEmail(
     token: string,
     siteOrigin: string,
     ttlHours: number = getRegistrationTokenTtlHours()
-): nodemailer.SendMailOptions {
+): SendMailOptions {
     const linkUrl = new URL(siteOrigin);
     linkUrl.pathname = '/complete-signup.html';
     linkUrl.search = `?token=${encodeURIComponent(token)}`;
@@ -158,7 +158,7 @@ Jeśli to nie Ty rozpoczynałeś/aś rejestrację, zignoruj tę wiadomość — 
 function getExistingAccountNoticeEmail(
     email: string,
     siteOrigin: string
-): nodemailer.SendMailOptions {
+): SendMailOptions {
     const resetUrl = new URL(siteOrigin);
     resetUrl.pathname = '/forgotten-password.html';
     const resetLink = url.format(resetUrl);
