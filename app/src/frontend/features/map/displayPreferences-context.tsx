@@ -33,7 +33,7 @@ export const DisplayPreferencesContext = createContext<DisplayPreferencesContext
 
 const noop = () => { };
 
-export const DisplayPreferencesProvider: React.FC<{}> = ({ children }) => {
+export const DisplayPreferencesProvider: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
     const defaultEditableBuildings = 'enabled';
     const defaultShowLayerSelection = 'disabled';
 

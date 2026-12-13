@@ -45,6 +45,7 @@ export const AuthContext = createContext<AuthContextState>({
 const noop = () => { };
 
 interface AuthProviderProps {
+    children?: React.ReactNode;
     preloadedUser?: User;
     authPreloaded?: boolean;
 }
@@ -204,7 +205,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({
         }
     }, []);
 
-    const deleteAccount = useCallback(async (password: string, cb = noop, onSuccess?: () => void) => {
+    const deleteAccount = useCallback(async (password: string, cb: (err: any) => void = noop, onSuccess?: () => void) => {
         try {
             const data = await authApi.deleteAccount(password);
             if (data.error) {

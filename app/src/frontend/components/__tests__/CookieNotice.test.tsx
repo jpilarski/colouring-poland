@@ -1,21 +1,24 @@
-import React from 'react';
-import ReactDOM from 'react-dom';
-import { act } from 'react-dom/test-utils';
+import { act } from 'react';
+import { createRoot, Root } from 'react-dom/client';
 
 import { CookieNotice, COOKIE_NOTICE_STORAGE_KEY } from '../CookieNotice';
 
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
 describe('CookieNotice component', () => {
     let container: HTMLDivElement;
+    let root: Root;
 
     beforeEach(() => {
         window.localStorage.clear();
         container = document.createElement('div');
         document.body.appendChild(container);
+        root = createRoot(container);
     });
 
     afterEach(() => {
         act(() => {
-            ReactDOM.unmountComponentAtNode(container);
+            root.unmount();
         });
         container.remove();
         vi.restoreAllMocks();
@@ -23,7 +26,7 @@ describe('CookieNotice component', () => {
 
     it('renders the technical cookie notice with privacy policy link when not yet acknowledged', () => {
         act(() => {
-            ReactDOM.render(<CookieNotice />, container);
+            root.render(<CookieNotice />);
         });
 
         const bar = container.querySelector('.cookie-notice-bar');
@@ -43,7 +46,7 @@ describe('CookieNotice component', () => {
 
     it('stores acknowledgement in localStorage and hides the notice on click', () => {
         act(() => {
-            ReactDOM.render(<CookieNotice />, container);
+            root.render(<CookieNotice />);
         });
 
         const button = container.querySelector('button.cookie-notice-button') as HTMLButtonElement;
@@ -59,7 +62,7 @@ describe('CookieNotice component', () => {
         window.localStorage.setItem(COOKIE_NOTICE_STORAGE_KEY, 'true');
 
         act(() => {
-            ReactDOM.render(<CookieNotice />, container);
+            root.render(<CookieNotice />);
         });
 
         expect(container.querySelector('.cookie-notice-bar')).toBeNull();
@@ -74,7 +77,7 @@ describe('CookieNotice component', () => {
         });
 
         act(() => {
-            ReactDOM.render(<CookieNotice />, container);
+            root.render(<CookieNotice />);
         });
 
         expect(container.querySelector('.cookie-notice-bar')).not.toBeNull();

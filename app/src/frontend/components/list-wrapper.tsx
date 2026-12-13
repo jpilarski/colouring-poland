@@ -1,6 +1,7 @@
 import React from 'react';
 
 interface ListWrapperProps {
+    children?: React.ReactNode;
     listType?: 'ul' | 'ol';
     className?: string;
     elementClassName?: string;

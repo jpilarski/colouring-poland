@@ -1,6 +1,7 @@
 import React from 'react';
 
 interface InfoBoxProps {
+    children?: React.ReactNode;
     msg?: string;
     // https://react-bootstrap.github.io/components/alerts/
     // predefined valid values

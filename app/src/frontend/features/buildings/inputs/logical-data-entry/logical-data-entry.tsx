@@ -7,6 +7,7 @@ import { DataTitleCopyable } from '../data-title';
 import { useTranslation } from '../../../../i18n';
 
 interface ToggleButtonProps {
+    children?: React.ReactNode;
     value: string;
     checked: boolean;
     disabled?: boolean;

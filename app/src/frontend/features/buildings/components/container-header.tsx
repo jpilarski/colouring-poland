@@ -6,6 +6,7 @@ import { BackIcon } from '../../../components/icons';
 import './container-header.css';
 
 interface ContainerHeaderProps {
+    children?: React.ReactNode;
     cat?: string;
     backLink?: string;
     title: string;

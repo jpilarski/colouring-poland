@@ -1,5 +1,5 @@
 import React from 'react';
-import { hydrate } from 'react-dom';
+import { hydrateRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './frontend/app';
 
@@ -18,7 +18,8 @@ function readPreloadedState(): any {
 const data = readPreloadedState();
 (window as any).__PRELOADED_STATE__ = data;
 
-hydrate(
+hydrateRoot(
+    document.getElementById('root'),
     <BrowserRouter>
         <App
             user={data.user}
@@ -29,6 +30,5 @@ hydrate(
             passwordPolicy={data.passwordPolicy}
             initialLang={data.lang}
         />
-    </BrowserRouter>,
-    document.getElementById('root')
+    </BrowserRouter>
 );

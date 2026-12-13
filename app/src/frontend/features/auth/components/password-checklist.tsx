@@ -20,7 +20,7 @@ export const DEFAULT_PASSWORD_POLICY: PublicPasswordPolicy = {
 
 const PasswordPolicyContext = createContext<PublicPasswordPolicy>(DEFAULT_PASSWORD_POLICY);
 
-export const PasswordPolicyProvider: React.FC<{ policy?: PublicPasswordPolicy }> = ({ policy, children }) => (
+export const PasswordPolicyProvider: React.FC<{ policy?: PublicPasswordPolicy; children?: React.ReactNode }> = ({ policy, children }) => (
     <PasswordPolicyContext.Provider value={policy ?? DEFAULT_PASSWORD_POLICY}>
         {children}
     </PasswordPolicyContext.Provider>

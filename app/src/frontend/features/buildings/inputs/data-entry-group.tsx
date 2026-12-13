@@ -5,6 +5,7 @@ import './data-entry-group.css';
 import { DownIcon, RightIcon } from "../../../components/icons";
 
 interface DataEntryGroupProps {
+    children?: React.ReactNode;
     /** Name of the group */
     name: string;
     /** Whether the group should be collapsed initially */
