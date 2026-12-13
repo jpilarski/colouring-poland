@@ -111,18 +111,25 @@ class TileCache {
         } catch (err) { }
     }
 
-    async removeAllAtBbox(bbox: BoundingBox, batchSize: number = getTileCacheUnlinkBatchSize()): Promise<void> {
+    async removeAllAtBbox(
+        bbox: BoundingBox,
+        batchSize: number = getTileCacheUnlinkBatchSize(),
+        regions?: string[]
+    ): Promise<void> {
         const tilesToRemove: TileParams[] = [];
         const maxCacheZoom = Math.min(this.cacheDomain.maxZoom, 18);
-        for (const tileset of this.cacheDomain.tilesets) {
-            if (!this.shouldBulkClearTileset(tileset)) continue;
+        const targetRegions: Array<string | undefined> = regions && regions.length > 0 ? regions : [undefined];
+        for (const region of targetRegions) {
+            for (const tileset of this.cacheDomain.tilesets) {
+                if (!this.shouldBulkClearTileset(tileset)) continue;
 
-            for (let z = this.cacheDomain.minZoom; z <= maxCacheZoom; z++) {
-                const tileBounds = getXYZ(bbox, z);
-                for (let x = tileBounds.minX; x <= tileBounds.maxX; x++) {
-                    for (let y = tileBounds.minY; y <= tileBounds.maxY; y++) {
-                        for (const scale of this.cacheDomain.scales) {
-                            tilesToRemove.push({ tileset, z, x, y, scale });
+                for (let z = this.cacheDomain.minZoom; z <= maxCacheZoom; z++) {
+                    const tileBounds = getXYZ(bbox, z);
+                    for (let x = tileBounds.minX; x <= tileBounds.maxX; x++) {
+                        for (let y = tileBounds.minY; y <= tileBounds.maxY; y++) {
+                            for (const scale of this.cacheDomain.scales) {
+                                tilesToRemove.push({ tileset, z, x, y, scale, region });
+                            }
                         }
                     }
                 }
@@ -135,8 +142,16 @@ class TileCache {
         }
     }
 
-    private cacheLocation({ tileset, z, x, y, scale }: TileParams): CacheLocation {
-        const dir = `${this.basePath}/${tileset}/${z}/${x}`;
+    public getCacheLocation(tileParams: TileParams): CacheLocation {
+        return this.cacheLocation(tileParams);
+    }
+
+    private cacheLocation({ tileset, z, x, y, scale, region }: TileParams): CacheLocation {
+        const isOverlay = tileset.startsWith('overlay_');
+        const group = isOverlay ? 'overlays' : 'buildings';
+        const layerDir = isOverlay ? tileset.slice('overlay_'.length) : tileset;
+        const regionSegment = region ? `/${region}` : '';
+        const dir = `${this.basePath}/${group}${regionSegment}/${layerDir}/${z}/${x}`;
         const scaleSuffix = scale === 1 ? '' : `@${scale}x`;
         const fname = `${dir}/${y}${scaleSuffix}.png`;
         return { dir, fname };

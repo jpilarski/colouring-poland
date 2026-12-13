@@ -31,6 +31,11 @@ interface TileParams {
      * Resolution scale factor for higher pixel density tiles (e.g. x2)
      */
     scale: number;
+
+    /**
+     * Optional region slug for regional tile partitioning
+     */
+    region?: string;
 }
 
 interface DataConfig {
