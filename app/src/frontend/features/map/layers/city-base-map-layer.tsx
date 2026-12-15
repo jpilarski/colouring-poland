@@ -21,6 +21,7 @@ export function CityBaseMapLayer({ theme }: { theme: MapTheme }) {
     const attribution = config.baseAttribution;
 
     return <TileLayer
+        key={theme_class} /* needed because TileLayer className is immutable in react-leaflet */
         url={baseUrl}
         attribution={attribution}
         maxNativeZoom={18}
